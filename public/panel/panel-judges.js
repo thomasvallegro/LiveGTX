@@ -2,13 +2,16 @@
 (function () {
   const L = window.LG;
   const { $, esc, send, toast } = L;
-  let online = new Set(), judgeBase = '', lastQr = '', fnPicked = null, fnKey = '', sessList = null;
+  let online = new Set(), lanBase = '', lastQr = '', fnPicked = null, fnKey = '', sessList = null;
 
   fetch('/api/info').then((r) => r.json()).then((info) => {
     const lan = info.addresses.find((a) => !a.tailscale) || info.addresses[0];
-    judgeBase = lan ? `http://${lan.ip}:${info.port}/g` : `${location.origin}/g`;
+    lanBase = lan ? `http://${lan.ip}:${info.port}/g` : `${location.origin}/g`;
     render();
-  }).catch(() => { judgeBase = `${location.origin}/g`; });
+  }).catch(() => { lanBase = `${location.origin}/g`; });
+  // Con il voto online attivo i giudici entrano da internet (qualsiasi rete); altrimenti solo dalla rete locale
+  const tunnelOn = () => L.tunnel && L.tunnel.status === 'online' && L.tunnel.url;
+  const judgeBase = () => (tunnelOn() ? L.tunnel.url.replace(/\/$/, '') + '/g' : lanBase);
 
   // Stesso calcolo del server (lib/judges.js → computeScore), solo per l'anteprima
   function preview(J, cur) {
@@ -93,7 +96,10 @@
           <span class="spacer"></span>
           <button class="btn sm danger" data-a="judges.remove" data-id="${j.id}" data-confirm="Rimuovere ${esc(j.name)}?">✕</button>
         </div></div>`).join('') || '<div class="empty">Nessun giudice</div>';
-    $('#jdUrl').textContent = judgeBase || '…';
+    $('#jdUrl').innerHTML = tunnelOn()
+      ? `<b>${esc(judgeBase())}</b> — online, da qualsiasi rete`
+      : `<b>${esc(lanBase || '…')}</b> — solo dalla rete del Mac. Per farli votare da qualsiasi rete <button class="btn sm" data-a="tunnel.start">🌐 Attiva il collegamento online</button> (lo stesso del televoto)`;
+    if (lastQr) { const j = J.list.find((x) => x.id === lastQr); if (j && j.code) drawQr(j); }
 
     // finale
     const ids = S.leaderboard.entries.map((e) => e.id).join('|') + '#' + F.entries.join('|');
@@ -120,12 +126,18 @@
   }
 
   function showQr(j) {
-    const url = judgeBase + '?c=' + encodeURIComponent(j.code);
-    if (lastQr === j.id) { $('#jdQr').innerHTML = ''; lastQr = ''; return; }
+    if (lastQr === j.id) { $('#jdQr').innerHTML = ''; lastQr = ''; qrDrawn = ''; return; }
     lastQr = j.id;
+    drawQr(j);
+  }
+  let qrDrawn = '';
+  function drawQr(j) {
+    const url = judgeBase() + '?c=' + encodeURIComponent(j.code);
+    if (qrDrawn === url) return;
+    qrDrawn = url;
     const q = qrcode(0, 'M'); q.addData(url); q.make();
     $('#jdQr').innerHTML = `<div class="qr">${q.createSvgTag({ cellSize: 5, margin: 2, scalable: true })}</div>
-      <div><b>${esc(j.name)}</b><div class="sub" style="color:var(--dim);font-size:13px">Il giudice inquadra il QR ed entra subito.<br>${esc(url)}</div></div>`;
+      <div><b>${esc(j.name)}</b><div class="sub" style="color:var(--dim);font-size:13px">Il giudice inquadra il QR ed entra subito${tunnelOn() ? ', da qualsiasi rete' : ' (deve essere sulla rete del Mac)'}.<br>${esc(url)}</div></div>`;
   }
 
   // ---------- Eventi ----------

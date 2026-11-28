@@ -163,11 +163,8 @@ function dispatch(action, role) {
   if (action.type === 'tunnel.start') { tunnel.start(); return { ok: true, rev: state.rev }; }
   if (action.type === 'tunnel.stop') { tunnel.stop(); return { ok: true, rev: state.rev }; }
   const r = applyAndBroadcast(action, false);
-  if (r.ok && (action.type === 'judges.newCode' || action.type === 'judges.remove')) {
-    // il vecchio codice non vale più: il telefono di quel giudice deve rientrare
-    for (const c of wss.clients) if (c.judgeId === action.id) { c.judgeId = null; c.send(JSON.stringify({ t: 'judgeLogin', ok: false, error: 'Il tuo codice è stato cambiato dalla regia' })); }
-    broadcastJudgesOnline();
-  }
+  // codice cambiato o giudice rimosso: il suo telefono riceverà 401 e tornerà alla schermata del codice
+  if (r.ok && (action.type === 'judges.newCode' || action.type === 'judges.remove')) { judgeSeen.delete(action.id); broadcastJudgesOnline(); }
   return r;
 }
 
@@ -346,17 +343,8 @@ const server = http.createServer(async (req, res) => {
     return serveFile(res, full);
   }
 
-  // ---- Giudici: pagina sul telefono (/g) e API per pulsantiere ESP32 ----
-  if (p === '/g' || p === '/g/' || p === '/giudice') return serveFile(res, path.join(PUBLIC, 'judge', 'index.html'));
-  //   POST /api/judge   header X-Judge: CODICE   body: {"v":"yes"} | {"v":"no"} | {"v":"jolly"}
-  if (p === '/api/judge' && req.method === 'POST') {
-    const j = judgeForCode(req.headers['x-judge'], clientIp(req));
-    if (!j || j.blocked) return sendJson(res, j && j.blocked ? 429 : 401, { ok: false, error: j && j.blocked ? blockedMsg(j) : 'Codice giudice errato' });
-    let body;
-    try { body = JSON.parse(await readBody(req) || '{}'); } catch { return sendJson(res, 400, { ok: false, error: 'JSON non valido' }); }
-    const r = judgeVote(j.id, body.v);
-    return sendJson(res, r.ok ? 200 : 400, r);
-  }
+  // ---- Giudici: pagina /g e API (stesse risposte anche dal server online, vedi handleJudge) ----
+  if (await handleJudge(req, res, p, false)) return;
 
   // ---- Sessioni (solo PIN regia, nell'header X-Pin) ----
   if (p.startsWith('/api/sessions')) {
@@ -466,13 +454,14 @@ async function handleVote(req, res, p, online) {
 }
 
 // ---------- Server pubblico per il voto online ----------
-// Ascolta SOLO su questo Mac (127.0.0.1) e risponde SOLO alla pagina di voto:
+// Ascolta SOLO su questo Mac (127.0.0.1) e risponde SOLO alla pagina di voto e a quella dei giudici:
 // il tunnel Cloudflare porta qui i telefoni da internet. Pannello, API e grafiche restano privati.
 const PUBLIC_PORT = Number(config.publicPort) || PORT + 1;
 const publicServer = http.createServer(async (req, res) => {
   try {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (await handleVote(req, res, p, true)) return;
+    if (await handleJudge(req, res, p, true)) return;
     if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Non trovato');
   } catch { res.writeHead(400); res.end(); }
@@ -508,10 +497,59 @@ function judgeVote(judgeId, v) {
   if (v === 'yes' || v === 'no' || v === null || v === 'clear') return applyAndBroadcast({ type: 'judges.verdict', judgeId, v: v === 'clear' ? null : v }, false);
   return { ok: false, error: 'Voto non valido: usa yes, no o jolly' };
 }
+// Collegato = il telefono (o la pulsantiera) si è fatto sentire negli ultimi 5 secondi
+const judgeSeen = new Map();   // id giudice -> ultimo contatto
 function judgesOnlineMessage() {
-  const ids = new Set();
-  for (const c of wss.clients) if (c.readyState === 1 && c.judgeId) ids.add(c.judgeId);
-  return JSON.stringify({ t: 'judgesOnline', ids: [...ids] });
+  const now = Date.now();
+  const ids = [...judgeSeen].filter(([, t]) => now - t < 5000).map(([id]) => id).sort();
+  return JSON.stringify({ t: 'judgesOnline', ids });
+}
+setInterval(() => broadcastJudgesOnline(), 2000);
+
+// Quello che il telefono di UN giudice ha bisogno di sapere (niente voti degli altri giudici)
+function judgeView(j) {
+  const J = state.judges, cur = J.current;
+  const jolly = !!(cur && cur.jolly.includes(j.id));
+  return {
+    ok: true, me: { id: j.id, name: j.name }, title: J.title, round: J.round, roundName: J.roundName,
+    jollyScope: J.jollyScope, jollyAsYes: J.jollyAsYes, jollyBonus: J.points.jollyBonus,
+    jollyFree: J.jollyScope === 'round' ? j.jollyRound !== J.round : !j.jollyUsed,
+    current: cur ? { id: cur.id, name: cur.name, revealed: cur.revealed, jolly,
+      v: jolly && J.jollyAsYes ? 'yes' : (cur.verdicts[j.id] || null), total: cur.revealed && cur.score ? cur.score.total : null } : null,
+  };
+}
+
+// Pagina dei giudici e API, sia in rete locale sia online (tunnel Cloudflare):
+//   GET  /g                                    pagina per il telefono
+//   GET  /api/judge    header X-Judge: CODICE   stato per quel giudice (il telefono lo chiede ogni secondo)
+//   POST /api/judge    header X-Judge: CODICE   body {"v":"yes"} | {"v":"no"} | {"v":"jolly"}   (anche pulsantiere ESP32)
+async function handleJudge(req, res, p, online) {
+  if (p === '/g' || p === '/g/' || p === '/giudice') { serveFile(res, path.join(PUBLIC, 'judge', 'index.html')); return true; }
+  if (p !== '/api/judge') return false;
+  // dal tunnel tutte le richieste arrivano da 127.0.0.1: l'indirizzo vero lo passa Cloudflare
+  const ip = online ? String(req.headers['cf-connecting-ip'] || 'tunnel') : clientIp(req);
+  const j = judgeForCode(req.headers['x-judge'], ip);
+  if (!j || j.blocked) { sendJson(res, j && j.blocked ? 429 : 401, { ok: false, error: j && j.blocked ? blockedMsg(j) : 'Codice giudice errato' }); return true; }
+  const wasOnline = judgeSeen.has(j.id) && Date.now() - judgeSeen.get(j.id) < 5000;
+  judgeSeen.set(j.id, Date.now());
+  if (!wasOnline) broadcastJudgesOnline();
+  if (req.method === 'GET') {
+    const body = JSON.stringify(judgeView(j));
+    const tag = '"' + crypto.createHash('sha1').update(body).digest('base64').slice(0, 16) + '"';
+    if (String(req.headers['if-none-match'] || '').replace(/^W\//, '') === tag) { res.writeHead(304, { ETag: tag, 'Cache-Control': 'no-store' }); res.end(); return true; }
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store', ETag: tag });
+    res.end(body);
+    return true;
+  }
+  if (req.method === 'POST') {
+    let body;
+    try { body = JSON.parse(await readBody(req, 2000) || '{}'); } catch { sendJson(res, 400, { ok: false, error: 'JSON non valido' }); return true; }
+    const r = judgeVote(j.id, body.v);
+    sendJson(res, r.ok ? 200 : 400, r.ok ? judgeView(j) : r);
+    return true;
+  }
+  sendJson(res, 405, { ok: false, error: 'Metodo non ammesso' });
+  return true;
 }
 let lastOnline = '';
 function broadcastJudgesOnline() {
@@ -558,7 +596,6 @@ setInterval(() => {
 wss.on('connection', (ws, req) => {
   ws.role = null; // le grafiche ricevono lo stato senza PIN; i comandi richiedono il login
   ws.ip = clientIp(req);
-  ws.on('close', () => { if (ws.judgeId) broadcastJudgesOnline(); });
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
   ws.send(stateMessage());
@@ -573,19 +610,6 @@ wss.on('connection', (ws, req) => {
       ws.role = typeof auth === 'string' ? auth : null;
       ws.send(JSON.stringify({ t: 'login', ok: !!ws.role, role: ws.role, error: ws.role ? undefined : blockedMsg(auth) }));
       if (ws.role) { ws.send(stateMessage(ws.role)); ws.send(obsMessage()); ws.send(judgesOnlineMessage()); }
-      return;
-    }
-    if (msg.t === 'judgeLogin') {   // telefono di un giudice
-      const j = judgeForCode(msg.code, ws.ip);
-      if (!j || j.blocked) { ws.send(JSON.stringify({ t: 'judgeLogin', ok: false, error: j && j.blocked ? blockedMsg(j) : 'Codice errato' })); return; }
-      ws.role = null; ws.judgeId = j.id;
-      ws.send(JSON.stringify({ t: 'judgeLogin', ok: true, id: j.id, name: j.name }));
-      broadcastJudgesOnline();
-      return;
-    }
-    if (msg.t === 'judge') {
-      const r = ws.judgeId ? judgeVote(ws.judgeId, msg.v) : { ok: false, error: 'Non autenticato' };
-      ws.send(JSON.stringify({ t: 'ack', id: msg.id, ...r }));
       return;
     }
     if (msg.t === 'thumbs') { ws.wantThumbs = !!msg.on && !!ws.role; return; }

@@ -147,14 +147,15 @@ Limiti: domanda 160 caratteri, risposte 70, massimo 200 domande. Le domande inco
 
 Scheda **⚖️ Giudici** del pannello. Fino a 6 giudici, ognuno con un **codice personale** di 6 caratteri.
 
-- **Come votano:** dal telefono, sulla pagina `http://<ip-del-mac>:3000/g` (premi **QR** accanto al giudice: inquadrando il QR entra subito). Oppure con una pulsantiera ESP32, oppure la regia/operatore dal pannello al posto loro.
+- **Come votano:** dal telefono, **da qualsiasi rete** (4G, Wi-Fi di casa…), come il televoto. Premi **QR** accanto al giudice: inquadrandolo entra subito. Con il collegamento online attivo (lo stesso del televoto, si accende anche dalla scheda Giudici) il QR porta all'indirizzo `https://….trycloudflare.com/g`; senza, porta a `http://<ip-del-mac>:3000/g` e serve la rete del Mac. In alternativa: pulsantiera ESP32, oppure la regia/operatore dal pannello al posto loro.
+- **Attenzione:** l'indirizzo online cambia a ogni riavvio di LiveGFX (limite del tunnel gratuito): dopo un riavvio i giudici devono inquadrare di nuovo il QR.
 - **Punti:** ogni SÌ vale gli stessi punti (10 di default); il NO azzera i punti di quel giudice. In **Regole dei punti** puoi aggiungere una penalità per ogni NO.
 - **Jolly:** ogni giudice ha un jolly che aggiunge un bonus (20 di default) e conta anche come SÌ. Di default vale **una volta per tutta la sessione**; in opzione una volta per manche. Animazione dorata a tutto schermo.
 - **Flusso:** scegli il candidato → **Inizia il giudizio** → i giudici votano (le schede in onda si accendono verde/rosso) → **Rivela e assegna i punti**. **Rifai** toglie esattamente i punti dati e riapre il voto.
 - **Squadre:** assegna la squadra al partecipante (✎ nella Classifica). Con l'opzione "Punti anche alla squadra" i punti dei giudici vanno anche alla sua squadra.
 - **Manche:** "Nuova manche" incrementa il numero; serve per il jolly per manche e per la finale.
 
-Pulsantiera ESP32 (un giudice = un codice):
+Pulsantiera ESP32 (un giudice = un codice), in rete locale o sull'indirizzo online:
 
 ```
 POST http://<ip-del-mac>:3000/api/judge

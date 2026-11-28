@@ -45,7 +45,7 @@
   <section id="login">
     <div class="kicker">Giudice</div>
     <h1>Inserisci il tuo codice</h1>
-    <p class="round">Lo trovi nel pannello di regia, scheda Giudici. È personale: vale solo per te.</p>
+    <p class="round">Te lo dà la regia (o inquadra il QR). È personale: vale solo per te. Funziona da qualsiasi rete.</p>
     <form id="lf"><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="------">
       <button class="go">Entra</button></form>
     <div class="msg err" id="lerr" hidden></div>
@@ -66,77 +66,88 @@
   </section>
 </main>
 <script>
+// Funziona sia in rete locale sia online (tunnel Cloudflare): solo richieste HTTP, niente WebSocket.
 (function () {
   const $ = (s) => document.querySelector(s);
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } }, del: (k) => { try { localStorage.removeItem(k); } catch { /* */ } } };
-  let ws = null, S = null, me = null, code = store.get('livegfx.judge'), retry = 500, msgId = 0, msgTimer;
+  let V = null, code = store.get('livegfx.judge'), etag = '', pollTimer = null, failures = 0, msgTimer, busy = false;
   // QR del pannello: /g?c=CODICE → entra subito, poi il codice sparisce dall'indirizzo
   const fromUrl = new URLSearchParams(location.search).get('c');
   if (fromUrl) { code = fromUrl.trim().toUpperCase(); history.replaceState(null, '', location.pathname); }
 
-  function connect() {
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-    ws.onopen = () => { retry = 500; $('#conn').classList.add('ok'); if (code) ws.send(JSON.stringify({ t: 'judgeLogin', code })); };
-    ws.onclose = () => { $('#conn').classList.remove('ok'); setTimeout(connect, retry); retry = Math.min(retry * 2, 5000); };
-    ws.onmessage = (ev) => {
-      const m = JSON.parse(ev.data);
-      if (m.t === 'state') { S = m.state; render(); }
-      else if (m.t === 'judgeLogin') {
-        if (m.ok) { me = { id: m.id, name: m.name }; store.set('livegfx.judge', code); $('#login').hidden = true; $('#app').hidden = false; render(); }
-        else { me = null; store.del('livegfx.judge'); code = null; $('#app').hidden = true; $('#login').hidden = false; const e = $('#lerr'); e.textContent = m.error; e.hidden = false; }
-      } else if (m.t === 'ack' && !m.ok) flash(m.error, 'err');
-    };
+  function showLogin(err) {
+    clearTimeout(pollTimer); V = null; etag = '';
+    $('#app').hidden = true; $('#login').hidden = false;
+    const e = $('#lerr'); e.textContent = err || ''; e.hidden = !err;
+  }
+  async function poll() {
+    clearTimeout(pollTimer);
+    if (!code) return showLogin();
+    try {
+      const r = await fetch('/api/judge', { headers: { 'X-Judge': code, ...(etag ? { 'If-None-Match': etag } : {}) }, cache: 'no-store' });
+      if (r.status === 401 || r.status === 429) {
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 401) { store.del('livegfx.judge'); code = null; }
+        return showLogin(r.status === 401 && V ? 'Il tuo codice non è più valido: chiedilo alla regia' : j.error || 'Codice errato');
+      }
+      failures = 0; $('#conn').classList.add('ok');
+      if (r.status === 200) { etag = r.headers.get('ETag') || ''; V = await r.json(); store.set('livegfx.judge', code); render(); }
+    } catch {
+      failures++; if (failures > 2) $('#conn').classList.remove('ok');
+    }
+    pollTimer = setTimeout(poll, failures ? Math.min(5000, 1000 * failures) : 1000);
   }
   function flash(t, cls) {
     const m = $('#msg'); m.textContent = t; m.className = 'msg ' + (cls || ''); m.hidden = false;
     clearTimeout(msgTimer); msgTimer = setTimeout(() => { m.hidden = true; }, 2600);
   }
-  function send(v) {
-    if (!ws || ws.readyState !== 1) return flash('Non connesso, riprovo…', 'err');
-    ws.send(JSON.stringify({ t: 'judge', id: ++msgId, v }));
-    if (navigator.vibrate) navigator.vibrate(40);
+  async function send(v) {
+    if (busy) return; busy = true;
+    try {
+      const r = await fetch('/api/judge', { method: 'POST', headers: { 'X-Judge': code, 'Content-Type': 'application/json' }, body: JSON.stringify({ v }) });
+      const j = await r.json().catch(() => ({ ok: false, error: 'Risposta non valida' }));
+      if (!j.ok) flash(j.error || 'Errore', 'err'); else { V = j; etag = ''; render(); if (navigator.vibrate) navigator.vibrate(40); }
+    } catch { flash('Connessione assente, riprova', 'err'); }
+    busy = false;
   }
 
   function render() {
-    if (!S || !me) return;
-    const J = S.judges, cur = J.current;
-    const j = J.list.find((x) => x.id === me.id);
-    if (!j) { $('#cand').textContent = 'Non sei più tra i giudici'; $('#btns').hidden = true; return; }
-    $('#myName').textContent = j.name;
-    $('#title').textContent = J.title || 'Giudizio';
-    $('#round').textContent = 'Manche ' + J.round + (J.roundName ? ' · ' + J.roundName : '');
-    const jollyFree = J.jollyScope === 'round' ? j.jollyRound !== J.round : !j.jollyUsed;
-    const myV = cur ? cur.verdicts[me.id] : null, myJolly = cur ? cur.jolly.includes(me.id) : false;
+    if (!V) return;
+    $('#login').hidden = true; $('#app').hidden = false;
+    const cur = V.current;
+    $('#myName').textContent = V.me.name;
+    $('#title').textContent = V.title || 'Giudizio';
+    $('#round').textContent = 'Manche ' + V.round + (V.roundName ? ' · ' + V.roundName : '');
     $('#cand').textContent = cur ? cur.name : 'In attesa del candidato…';
     const open = !!cur && !cur.revealed;
     $('#btns').hidden = !cur;
     for (const b of document.querySelectorAll('.b[data-v="yes"], .b[data-v="no"]')) {
-      b.disabled = !open || (myJolly && J.jollyAsYes);
-      b.classList.toggle('sel', myV === b.dataset.v);
-      b.classList.toggle('dimmed', !!myV && myV !== b.dataset.v);
+      b.disabled = !open || (cur.jolly && V.jollyAsYes);
+      b.classList.toggle('sel', !!cur && cur.v === b.dataset.v);
+      b.classList.toggle('dimmed', !!cur && !!cur.v && cur.v !== b.dataset.v);
     }
     const jb = $('#jolly');
-    jb.disabled = !open || myJolly || !jollyFree;
-    jb.textContent = myJolly ? '★ JOLLY DATO A QUESTO CANDIDATO' : !jollyFree ? (J.jollyScope === 'round' ? 'Jolly già usato in questa manche' : 'Jolly già usato in questa sessione') : '★ JOLLY  +' + J.points.jollyBonus;
+    jb.disabled = !open || cur.jolly || !V.jollyFree;
+    jb.textContent = cur && cur.jolly ? '★ JOLLY DATO A QUESTO CANDIDATO' : !V.jollyFree ? (V.jollyScope === 'round' ? 'Jolly già usato in questa manche' : 'Jolly già usato in questa sessione') : '★ JOLLY  +' + V.jollyBonus;
     const res = $('#result');
-    if (cur && cur.revealed && cur.score) { res.hidden = false; res.className = 'msg ok'; res.innerHTML = `<div class="score">${cur.score.total}</div>punti assegnati`; }
-    else if (cur && myV) { res.hidden = false; res.className = 'msg'; res.textContent = 'Voto registrato: ' + (myV === 'yes' ? 'SÌ' : 'NO') + '. Puoi cambiarlo fino alla rivelazione.'; }
+    if (cur && cur.revealed && cur.total !== null) { res.hidden = false; res.className = 'msg ok'; res.innerHTML = '<div class="score">' + cur.total + '</div>punti assegnati'; }
+    else if (cur && cur.v) { res.hidden = false; res.className = 'msg'; res.textContent = 'Voto registrato: ' + (cur.v === 'yes' ? 'SÌ' : 'NO') + '. Puoi cambiarlo fino alla rivelazione.'; }
     else res.hidden = true;
   }
 
   $('#btns').addEventListener('click', (e) => {
     const b = e.target.closest('[data-v]'); if (!b || b.disabled) return;
-    if (b.dataset.v === 'jolly' && !confirm('Usare il JOLLY per ' + (S.judges.current?.name || 'questo candidato') + '? Non si può riusare.')) return;
+    if (b.dataset.v === 'jolly' && !confirm('Usare il JOLLY per ' + (V.current ? V.current.name : 'questo candidato') + '? Non si può riusare.')) return;
     send(b.dataset.v);
   });
   $('#lf').addEventListener('submit', (e) => {
-    e.preventDefault(); code = $('#code').value.trim().toUpperCase(); $('#lerr').hidden = true;
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'judgeLogin', code }));
+    e.preventDefault(); code = $('#code').value.trim().toUpperCase(); $('#lerr').hidden = true; etag = '';
+    poll();
   });
   $('#out').addEventListener('click', () => { store.del('livegfx.judge'); location.reload(); });
-  if (code) $('#login').hidden = true;
-  connect();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && code) poll(); });
+  if (code) { $('#login').hidden = true; poll(); }
 })();
 </script>
 </body>

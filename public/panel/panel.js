@@ -23,7 +23,7 @@
       const m = JSON.parse(ev.data);
       if (m.t === 'state') { offset = m.serverNow - Date.now(); S = m.state; if (role) render(); }
       else if (m.t === 'subsStatus') { subsConnected = m.connected; if (S && role) renderSubsEngine(); }
-      else if (m.t === 'tunnel') { tunnel = m; if (S && role) { renderTunnel(); renderVote(); } }
+      else if (m.t === 'tunnel') { tunnel = m; if (S && role) { renderTunnel(); renderVote(); if (window.LGJudges) window.LGJudges.render(); } }
       else if (m.t === 'login') onLogin(m);
       else if (m.t === 'obs') { OBS = m; if (role) renderObs(); }
       else if (m.t === 'judgesOnline') { window.LGJudges && window.LGJudges.online(m.ids); }
@@ -1035,7 +1035,7 @@ Rispondi SOLO con JSON valido, senza testo prima o dopo, in questo formato:
   }
 
   // Funzioni condivise con panel-judges.js (scheda Giudici e sessioni)
-  window.LG = { get S() { return S; }, get role() { return role; }, get pin() { return pin; }, send, toast, esc, dialog, $, $$ };
+  window.LG = { get S() { return S; }, get role() { return role; }, get pin() { return pin; }, get tunnel() { return tunnel; }, send, toast, esc, dialog, $, $$ };
 
   connect();
 })();
