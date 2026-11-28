@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e1a">
+<title>LiveGFX · Giudice</title>
+<style>
+  @font-face { font-family: 'Inter'; font-weight: 400; src: url('/vendor/fonts/inter-latin-400-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Inter'; font-weight: 800; src: url('/vendor/fonts/inter-latin-800-normal.woff2') format('woff2'); }
+  :root { --bg: #0b0e1a; --card: #151b30; --line: #27304f; --text: #eef2ff; --dim: #8f9bc2;
+    --yes: #3DFFA0; --no: #ff4d6a; --gold: #FFD23F; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: radial-gradient(circle at 20% 0, #1d2550 0, transparent 55%), var(--bg); color: var(--text);
+    font: 400 17px/1.4 Inter, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; }
+  main { max-width: 520px; min-height: 100%; margin: 0 auto; padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+  .kicker { font-weight: 800; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+  .me { color: var(--dim); font-size: 14px; margin-top: 4px; display: flex; justify-content: space-between; }
+  h1 { font-size: 34px; font-weight: 800; line-height: 1.1; margin: 18px 0 6px; }
+  .round { color: var(--dim); }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: auto; padding-top: 24px; }
+  .b { border: 3px solid transparent; border-radius: 22px; padding: 0; height: 150px; font: 800 44px Inter, sans-serif; cursor: pointer; color: #0b0e1a; }
+  .b.yes { background: var(--yes); } .b.no { background: var(--no); color: #fff; }
+  .b.sel { border-color: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.35), 0 0 40px currentColor; }
+  .b.dimmed { opacity: .35; }
+  .jolly { grid-column: span 2; height: 84px; font-size: 26px; background: linear-gradient(135deg, #ffe27a, #ffb800); color: #2a1d00; letter-spacing: .08em; }
+  .jolly:disabled { background: var(--card); color: var(--dim); border-color: var(--line); cursor: default; font-size: 17px; letter-spacing: 0; }
+  .b:disabled:not(.jolly) { opacity: .25; }
+  .msg { margin-top: 16px; padding: 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); text-align: center; }
+  .msg.ok { border-color: var(--yes); color: var(--yes); font-weight: 800; }
+  .msg.err { border-color: var(--no); color: #ff8fa3; }
+  .score { font-size: 64px; font-weight: 800; color: var(--gold); line-height: 1; }
+  input { width: 100%; padding: 16px; border-radius: 16px; border: 2px solid var(--line); background: var(--card); color: var(--text);
+    font: 800 30px Inter, sans-serif; text-align: center; letter-spacing: .3em; text-transform: uppercase; }
+  .go { width: 100%; margin-top: 14px; padding: 17px; border: 0; border-radius: 16px; background: var(--gold); color: #111; font: 800 19px Inter, sans-serif; }
+  .link { background: none; border: 0; color: var(--dim); text-decoration: underline; font: inherit; font-size: 14px; padding: 0; cursor: pointer; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--no); margin-right: 6px; }
+  .dot.ok { background: var(--yes); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="login">
+    <div class="kicker">Giudice</div>
+    <h1>Inserisci il tuo codice</h1>
+    <p class="round">Lo trovi nel pannello di regia, scheda Giudici. È personale: vale solo per te.</p>
+    <form id="lf"><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="------">
+      <button class="go">Entra</button></form>
+    <div class="msg err" id="lerr" hidden></div>
+  </section>
+
+  <section id="app" hidden style="display:flex;flex-direction:column;flex:1">
+    <div class="kicker" id="title">Giudizio</div>
+    <div class="me"><span><span class="dot" id="conn"></span><b id="myName"></b></span><button class="link" id="out">Esci</button></div>
+    <h1 id="cand">In attesa del candidato…</h1>
+    <div class="round" id="round"></div>
+    <div id="result" class="msg" hidden></div>
+    <div class="btns" id="btns">
+      <button class="b yes" data-v="yes">SÌ</button>
+      <button class="b no" data-v="no">NO</button>
+      <button class="b jolly" data-v="jolly" id="jolly">★ JOLLY</button>
+    </div>
+    <div class="msg" id="msg" hidden></div>
+  </section>
+</main>
+<script>
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } }, del: (k) => { try { localStorage.removeItem(k); } catch { /* */ } } };
+  let ws = null, S = null, me = null, code = store.get('livegfx.judge'), retry = 500, msgId = 0, msgTimer;
+  // QR del pannello: /g?c=CODICE → entra subito, poi il codice sparisce dall'indirizzo
+  const fromUrl = new URLSearchParams(location.search).get('c');
+  if (fromUrl) { code = fromUrl.trim().toUpperCase(); history.replaceState(null, '', location.pathname); }
+
+  function connect() {
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    ws.onopen = () => { retry = 500; $('#conn').classList.add('ok'); if (code) ws.send(JSON.stringify({ t: 'judgeLogin', code })); };
+    ws.onclose = () => { $('#conn').classList.remove('ok'); setTimeout(connect, retry); retry = Math.min(retry * 2, 5000); };
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.t === 'state') { S = m.state; render(); }
+      else if (m.t === 'judgeLogin') {
+        if (m.ok) { me = { id: m.id, name: m.name }; store.set('livegfx.judge', code); $('#login').hidden = true; $('#app').hidden = false; render(); }
+        else { me = null; store.del('livegfx.judge'); code = null; $('#app').hidden = true; $('#login').hidden = false; const e = $('#lerr'); e.textContent = m.error; e.hidden = false; }
+      } else if (m.t === 'ack' && !m.ok) flash(m.error, 'err');
+    };
+  }
+  function flash(t, cls) {
+    const m = $('#msg'); m.textContent = t; m.className = 'msg ' + (cls || ''); m.hidden = false;
+    clearTimeout(msgTimer); msgTimer = setTimeout(() => { m.hidden = true; }, 2600);
+  }
+  function send(v) {
+    if (!ws || ws.readyState !== 1) return flash('Non connesso, riprovo…', 'err');
+    ws.send(JSON.stringify({ t: 'judge', id: ++msgId, v }));
+    if (navigator.vibrate) navigator.vibrate(40);
+  }
+
+  function render() {
+    if (!S || !me) return;
+    const J = S.judges, cur = J.current;
+    const j = J.list.find((x) => x.id === me.id);
+    if (!j) { $('#cand').textContent = 'Non sei più tra i giudici'; $('#btns').hidden = true; return; }
+    $('#myName').textContent = j.name;
+    $('#title').textContent = J.title || 'Giudizio';
+    $('#round').textContent = 'Manche ' + J.round + (J.roundName ? ' · ' + J.roundName : '');
+    const jollyFree = J.jollyScope === 'round' ? j.jollyRound !== J.round : !j.jollyUsed;
+    const myV = cur ? cur.verdicts[me.id] : null, myJolly = cur ? cur.jolly.includes(me.id) : false;
+    $('#cand').textContent = cur ? cur.name : 'In attesa del candidato…';
+    const open = !!cur && !cur.revealed;
+    $('#btns').hidden = !cur;
+    for (const b of document.querySelectorAll('.b[data-v="yes"], .b[data-v="no"]')) {
+      b.disabled = !open || (myJolly && J.jollyAsYes);
+      b.classList.toggle('sel', myV === b.dataset.v);
+      b.classList.toggle('dimmed', !!myV && myV !== b.dataset.v);
+    }
+    const jb = $('#jolly');
+    jb.disabled = !open || myJolly || !jollyFree;
+    jb.textContent = myJolly ? '★ JOLLY DATO A QUESTO CANDIDATO' : !jollyFree ? (J.jollyScope === 'round' ? 'Jolly già usato in questa manche' : 'Jolly già usato in questa sessione') : '★ JOLLY  +' + J.points.jollyBonus;
+    const res = $('#result');
+    if (cur && cur.revealed && cur.score) { res.hidden = false; res.className = 'msg ok'; res.innerHTML = `<div class="score">${cur.score.total}</div>punti assegnati`; }
+    else if (cur && myV) { res.hidden = false; res.className = 'msg'; res.textContent = 'Voto registrato: ' + (myV === 'yes' ? 'SÌ' : 'NO') + '. Puoi cambiarlo fino alla rivelazione.'; }
+    else res.hidden = true;
+  }
+
+  $('#btns').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]'); if (!b || b.disabled) return;
+    if (b.dataset.v === 'jolly' && !confirm('Usare il JOLLY per ' + (S.judges.current?.name || 'questo candidato') + '? Non si può riusare.')) return;
+    send(b.dataset.v);
+  });
+  $('#lf').addEventListener('submit', (e) => {
+    e.preventDefault(); code = $('#code').value.trim().toUpperCase(); $('#lerr').hidden = true;
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'judgeLogin', code }));
+  });
+  $('#out').addEventListener('click', () => { store.del('livegfx.judge'); location.reload(); });
+  if (code) $('#login').hidden = true;
+  connect();
+})();
+</script>
+</body>
+</html>

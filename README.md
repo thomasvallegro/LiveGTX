@@ -143,6 +143,46 @@ Formato del file (lo stesso che chiede il prompt all'IA):
 ```
 Limiti: domanda 160 caratteri, risposte 70, massimo 200 domande. Le domande incomplete vengono scartate.
 
+## Giudici (SÌ / NO / jolly)
+
+Scheda **⚖️ Giudici** del pannello. Fino a 6 giudici, ognuno con un **codice personale** di 6 caratteri.
+
+- **Come votano:** dal telefono, sulla pagina `http://<ip-del-mac>:3000/g` (premi **QR** accanto al giudice: inquadrando il QR entra subito). Oppure con una pulsantiera ESP32, oppure la regia/operatore dal pannello al posto loro.
+- **Punti:** ogni SÌ vale gli stessi punti (10 di default); il NO azzera i punti di quel giudice. In **Regole dei punti** puoi aggiungere una penalità per ogni NO.
+- **Jolly:** ogni giudice ha un jolly che aggiunge un bonus (20 di default) e conta anche come SÌ. Di default vale **una volta per tutta la sessione**; in opzione una volta per manche. Animazione dorata a tutto schermo.
+- **Flusso:** scegli il candidato → **Inizia il giudizio** → i giudici votano (le schede in onda si accendono verde/rosso) → **Rivela e assegna i punti**. **Rifai** toglie esattamente i punti dati e riapre il voto.
+- **Squadre:** assegna la squadra al partecipante (✎ nella Classifica). Con l'opzione "Punti anche alla squadra" i punti dei giudici vanno anche alla sua squadra.
+- **Manche:** "Nuova manche" incrementa il numero; serve per il jolly per manche e per la finale.
+
+Pulsantiera ESP32 (un giudice = un codice):
+
+```
+POST http://<ip-del-mac>:3000/api/judge
+Content-Type: application/json
+X-Judge: K7MQ2P
+
+{"v": "yes"}     // oppure "no", "jolly"
+```
+
+### Finale: giudici 65% · televoto 35%
+
+Nella stessa scheda, riquadro **Finale**: scegli da 2 a 6 finalisti → **Conferma** → **Prepara il televoto** (crea la votazione con i finalisti, da aprire nella scheda Televoto) → i giudici votano i finalisti in quella manche → chiudi il televoto → **Calcola la classifica** → **Vai in onda**.
+
+Ogni componente diventa una quota percentuale tra i finalisti, poi si pesa:
+
+totale = 65 × (punti giudici del finalista ÷ punti giudici di tutti i finalisti) + 35 × (voti del finalista ÷ voti totali)
+
+I pesi si cambiano dal pannello. Contano i punti dei giudici della manche in corso quando confermi i finalisti.
+
+## Sessioni: salvataggio .json + .xlsx
+
+Scheda **💾 Sessione**. Ogni sessione (una gara, una serata) viene salvata in `data/sessioni/` come due file con lo stesso nome:
+
+- **`.json`** — copia completa: è quella che LiveGFX ricarica.
+- **`.xlsx`** — gli stessi dati in fogli per Excel o Numbers: Riepilogo, Classifica (con i punti divisi per origine: giudici, jolly, quiz, manuali), Squadre, Giudizi (voto di ogni giudice), Televoti, Finale, Registro punti (ogni variazione con orario).
+
+Il salvataggio è automatico ogni 5 minuti (se qualcosa è cambiato), prima di una nuova sessione, prima di caricarne un'altra, prima del Reset totale e alla chiusura. **Carica** ripristina classifica, squadre, giudici (jolly usati compresi), storici e registro; temi, macro e impostazioni OBS restano quelli attuali. La sessione in corso viene sempre salvata prima.
+
 ## Sottotitoli
 
 1. Avvia LiveGFX come sempre.
@@ -164,14 +204,22 @@ X-Pin: 123456
 {"type": "sb.score", "id": "<id squadra>", "delta": 1}
 ```
 
-Gli `id` li trovi in `GET /api/state`.
-Esiste anche la forma `GET /api/action?pin=…&type=all.hide`, comoda per i test, ma il PIN finisce nell'indirizzo: per pulsanti fissi preferisci il POST con l'header `X-Pin`.
+Gli `id` li trovi in `GET /api/state` con l'header `X-Pin` (senza PIN restituisce solo la vista pubblica delle grafiche).
+
+La forma `GET /api/action?pin=…&type=all.hide` è **disattivata** di default, perché il PIN finirebbe nell'indirizzo. Se ti serve per i test, aggiungi `"allowPinInUrl": true` in `config.json`.
+
+**Protezione del PIN:** dopo 5 PIN sbagliati dallo stesso indirizzo, quell'indirizzo resta bloccato per 30 secondi; ogni nuovo blocco dura il doppio, fino a 15 minuti. Lo stesso vale per i codici dei giudici.
 
 Comandi principali:
 
 | Comando | Parametri |
 |---|---|
 | `all.hide` | nasconde tutto (pulsante panico) |
+| `judges.start` | `entryId` (partecipante della classifica) |
+| `judges.verdict` | `judgeId`, `v`: `yes` · `no` |
+| `judges.jolly` | `judgeId` |
+| `judges.reveal` / `judges.redo` / `judges.clear` | |
+| `judges.show` / `judges.hide` · `final.show` / `final.hide` | |
 | `lb.show` / `lb.hide` | |
 | `lb.add` | `name`, `sub`, `score` |
 | `lb.score` | `id`, `delta` |
@@ -319,6 +367,11 @@ Ti è venuto bene? Proponilo al progetto con una Pull Request (file in `temi-com
 ```
 server.js           server: file, WebSocket, API, PIN
 lib/state.js        tutte le azioni e i dati dell'evento
+lib/judges.js       giudici, jolly, finale ponderata, sessioni
+lib/points.js       registro di ogni variazione di punteggio
+lib/sessions.js     salvataggio/caricamento sessioni e fogli dell'export
+lib/xlsx.js         scrittore .xlsx senza dipendenze
+test/               test automatici (npm test)
 lib/tunnel.js       voto online (tunnel Cloudflare)
 lib/themes.js       temi salvati, esportati e importati
 public/gfx/bgrender.js  motore WebGL degli sfondi animati
@@ -326,12 +379,14 @@ bin/cloudflared     scaricato da solo al primo voto online
 public/gfx/         le grafiche per OBS
 public/panel/       il pannello di regia
 public/vote/        la pagina di voto per i telefoni del pubblico
+public/judge/       la pagina dei giudici (/g)
 public/vendor/      GSAP, generatore QR, font (offline)
 sottotitoli/        programma Python dei sottotitoli (Vosk, offline)
 data/state.json     stato salvato (creato da solo)
 data/ballots.json   chi ha già votato (creato da solo)
 data/uploads/       logo della copertura
 data/themes/        temi salvati e importati dal pannello
+data/sessioni/      sessioni salvate (.json + .xlsx)
 config.json         porta e PIN (creato da solo)
 ```
 

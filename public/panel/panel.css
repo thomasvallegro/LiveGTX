@@ -260,3 +260,29 @@ label output { color: var(--text); margin-left: 6px; }
 .mstep .b .btn { padding: 6px 9px; }
 #macroForm input[type=color] { height: 44px; padding: 4px; }
 @media (min-width: 700px) { .obs-grid { grid-template-columns: repeat(4, 1fr); } }
+
+/* Giudici */
+.jd-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.jd-head .sub { font-size: 12px; letter-spacing: .12em; color: var(--dim); }
+.jd-name { font: 700 28px 'Chakra Petch', sans-serif; text-transform: uppercase; }
+.jd-pts { font: 700 40px 'Chakra Petch', sans-serif; color: var(--yellow); white-space: nowrap; }
+.jd-pts small { font-size: 13px; color: var(--dim); font-family: Inter, sans-serif; }
+.jd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.jd-j { background: var(--card-2); border: 2px solid var(--line); border-radius: 10px; padding: 10px; }
+.jd-j.yes { border-color: var(--green); } .jd-j.no { border-color: var(--red); }
+.jd-j.jolly { box-shadow: 0 0 0 2px #FFD23F; }
+.jd-jn { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jd-jv { font: 700 30px 'Chakra Petch', sans-serif; margin: 4px 0 8px; }
+.jd-j.yes .jd-jv { color: var(--green); } .jd-j.no .jd-jv { color: var(--red); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--line); margin-right: 6px; vertical-align: middle; }
+.dot.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.code { font-family: ui-monospace, Menlo, monospace; letter-spacing: .15em; color: var(--text); }
+.pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.chk { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-size: 14px; }
+.chk input { width: auto; margin: 0; }
+.fn-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.fn-table th, .fn-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.fn-table th:nth-child(2), .fn-table td:nth-child(2) { text-align: left; }
+.fn-table tr.win td { color: var(--yellow); font-weight: 700; }
+.qr-panel .qr { width: 150px; height: 150px; background: #fff; padding: 6px; border-radius: 8px; flex: none; }
+.qr-panel .qr svg { width: 100%; height: 100%; display: block; }

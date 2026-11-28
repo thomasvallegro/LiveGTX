@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>LiveGFX · Giudici</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="themes.css">
+<style>
+  /* ---------- Giudizio: fascia in basso ---------- */
+  #jd { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); width: 1640px; }
+  #jd .card { position: relative; background: var(--panel); border-radius: var(--radius); padding: 26px 34px 30px; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-bottom: 20px; }
+  .kick { font: 700 20px var(--font-display); letter-spacing: .18em; text-transform: uppercase; color: var(--text-dim); }
+  .cand { font-size: 64px; line-height: 1; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 1150px; }
+  .total { text-align: right; min-width: 260px; }
+  .total .n { font: 700 96px var(--font-display); line-height: .9; color: var(--text); }
+  .total .u { font: 700 22px var(--font-display); letter-spacing: .14em; color: var(--text-dim); text-transform: uppercase; }
+  #jd:not(.revealed) .total { visibility: hidden; }
+  .row { display: grid; gap: 16px; }
+  .jc { position: relative; height: 128px; border-radius: var(--radius); background: var(--panel-2); overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  .jc .nm { font: 700 26px var(--font-display); text-transform: var(--display-case, uppercase); letter-spacing: .04em; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 92%; position: relative; z-index: 1; }
+  .jc .vv { font: 700 46px var(--font-display); color: var(--text-dim); position: relative; z-index: 1; }
+  .jc .lamp { position: absolute; inset: 0; opacity: 0; }
+  .jc.yes .lamp { background: var(--green); opacity: .9; }
+  .jc.no .lamp { background: var(--danger, #FF4D6A); opacity: .9; }
+  .jc.yes .vv, .jc.no .vv, .jc.yes .nm, .jc.no .nm { color: #0A0D18; }
+  .jc.no .vv, .jc.no .nm { color: #fff; }
+  .jc.voted:not(.yes):not(.no) .vv { color: var(--text); }   /* ha votato ma non si vede ancora (non usato) */
+  .jc .star { position: absolute; top: 8px; right: 12px; font-size: 34px; color: #FFD23F; z-index: 2; display: none;
+    text-shadow: 0 0 14px rgba(255, 210, 63, .9); }
+  .jc.jolly .star { display: block; }
+  .jc.jolly { box-shadow: 0 0 0 3px #FFD23F, 0 0 36px rgba(255, 210, 63, .7); }
+  [data-theme="neon"] .jc.yes, [data-theme="glitch"] .jc.yes { box-shadow: 0 0 30px rgba(61, 255, 160, .55); }
+  [data-theme="neon"] .jc.no, [data-theme="glitch"] .jc.no { box-shadow: 0 0 30px rgba(255, 77, 106, .55); }
+
+  /* ---------- Jolly: lampo dorato a tutto schermo ---------- */
+  #jolly { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 420px; visibility: hidden; z-index: 5;
+    background: radial-gradient(circle at 50% 50%, rgba(255, 214, 80, .55), rgba(255, 170, 0, .18) 45%, transparent 70%); pointer-events: none; }
+  #jolly .w { font: 900 230px var(--font-display); letter-spacing: .06em; color: #FFD23F; line-height: 1;
+    text-shadow: 0 0 40px rgba(255, 200, 40, .95), 0 0 120px rgba(255, 160, 0, .8), 0 8px 0 #7a4b00; }
+  #jolly .by { margin-top: 18px; font: 700 46px var(--font-display); text-transform: uppercase; letter-spacing: .12em; color: #fff;
+    text-shadow: 0 2px 18px rgba(0, 0, 0, .6); }
+  #jolly .bonus { margin-top: 8px; font: 700 40px var(--font-display); color: #FFE9A0; }
+  .spark { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #FFD23F; box-shadow: 0 0 12px #FFD23F; }
+
+  /* ---------- Finale ---------- */
+  #fn { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #fn .card { width: 1440px; background: var(--panel); border-radius: var(--radius); padding: 40px 50px 44px; position: relative; }
+  #fn .title { font-size: 70px; color: var(--accent); margin-bottom: 6px; }
+  #fn .sub { font: 600 24px var(--font-body); color: var(--text-dim); margin-bottom: 28px; }
+  #fn .grid { display: grid; grid-template-columns: 90px 1fr 210px 210px 240px; align-items: center; column-gap: 0; }
+  #fn .grid > .hd { padding-right: 0; }
+  #fn .r > div:not(:first-child) { padding-left: 20px; }
+  #fn .hd { font: 700 18px var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--text-dim); padding-bottom: 12px; text-align: right; }
+  #fn .hd:nth-child(2) { text-align: left; }
+  #fn .r { display: contents; }
+  #fn .r > div { height: 92px; display: flex; align-items: center; border-top: 1px solid var(--line); }
+  #fn .pos { font: 700 50px var(--font-display); color: var(--text-dim); }
+  #fn .nm { font: 700 44px var(--font-display); text-transform: var(--display-case, uppercase); white-space: nowrap; overflow: hidden; }
+  #fn .pc { justify-content: flex-end; font: 700 38px var(--font-display); color: var(--text); }
+  #fn .pc small { font-size: 20px; color: var(--text-dim); margin-left: 6px; }
+  #fn .tot { justify-content: flex-end; font: 700 54px var(--font-display); color: var(--accent); }
+  #fn .r.first .pos, #fn .r.first .nm { color: var(--accent); }
+  #fn .r.first > div { background: rgba(255, 255, 255, .06); }
+</style>
+</head>
+<body>
+<div id="jd" class="hidden-init">
+  <div class="card neon-edge">
+    <div class="head">
+      <div><div class="kick" id="kick"></div><div class="cand display glow-accent" id="cand"></div></div>
+      <div class="total"><div class="n num" id="tot">0</div><div class="u">punti</div></div>
+    </div>
+    <div class="row" id="row"></div>
+  </div>
+</div>
+<div id="jolly"><div class="w display">JOLLY</div><div class="by" id="jollyBy"></div><div class="bonus" id="jollyBonus"></div></div>
+<div id="fn" class="hidden-init">
+  <div class="card neon-edge">
+    <div class="title display glow-accent" id="fnTitle">FINALE</div>
+    <div class="sub" id="fnSub"></div>
+    <div class="grid" id="fnGrid"></div>
+  </div>
+</div>
+<script src="../vendor/gsap.min.js"></script>
+<script src="common.js"></script>
+<script>
+const esc = LiveGFX.esc;
+const jd = document.getElementById('jd'), row = document.getElementById('row');
+let visible = false, structKey = '', lastJollyAt = null, wasRevealed = false, shownTotal = 0, curId = '';
+let fnVisible = false, fnKey = '';
+
+function buildRow(J) {
+  row.style.gridTemplateColumns = `repeat(${Math.max(1, J.list.length)}, 1fr)`;
+  row.innerHTML = J.list.map((j) => `<div class="jc" data-id="${j.id}"><div class="lamp"></div><div class="star">★</div>
+    <div class="nm">${esc(j.name)}</div><div class="vv">—</div></div>`).join('');
+}
+
+function jollyBurst(J) {
+  const j = J.list.find((x) => x.id === J.jollyBy);
+  document.getElementById('jollyBy').textContent = j ? 'di ' + j.name : '';
+  document.getElementById('jollyBonus').textContent = J.points.jollyBonus ? '+' + J.points.jollyBonus + ' punti' : '';
+  const el = document.getElementById('jolly');
+  gsap.killTweensOf(el);
+  gsap.set(el, { visibility: 'visible', opacity: 0 });
+  gsap.timeline({ onComplete: () => gsap.set(el, { visibility: 'hidden' }) })
+    .to(el, { opacity: 1, duration: 0.18 })
+    .fromTo('#jolly .w', { scale: 0.2, rotation: -12 }, { scale: 1, rotation: 0, duration: 0.7, ease: 'back.out(2.2)' }, 0)
+    .fromTo(['#jollyBy', '#jollyBonus'], { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.12, duration: 0.4 }, 0.35)
+    .to(el, { opacity: 0, duration: 0.6, ease: 'power2.in' }, 2.8);
+  for (let i = 0; i < 46; i++) {
+    const s = document.createElement('div'); s.className = 'spark'; el.appendChild(s);
+    const a = Math.random() * Math.PI * 2, d = 300 + Math.random() * 700;
+    gsap.fromTo(s, { x: 960, y: 540, scale: 1 + Math.random() }, { x: 960 + Math.cos(a) * d, y: 540 + Math.sin(a) * d * 0.7, scale: 0, opacity: 0,
+      duration: 1.2 + Math.random(), ease: 'power3.out', onComplete: () => s.remove() });
+  }
+}
+
+function update(s) {
+  const J = s.judges, cur = J.current;
+  const key = J.list.map((j) => j.id + j.name).join('|');
+  if (key !== structKey) { structKey = key; buildRow(J); }
+  document.getElementById('kick').textContent = (J.title || '') + ' · Manche ' + J.round + (J.roundName ? ' · ' + J.roundName : '');
+  document.getElementById('cand').textContent = cur ? cur.name : '';
+  if (cur && cur.id !== curId) { curId = cur.id; wasRevealed = false; shownTotal = 0; }
+  jd.classList.toggle('revealed', !!(cur && cur.revealed));
+  for (const j of J.list) {
+    const el = row.querySelector(`[data-id="${j.id}"]`); if (!el) continue;
+    const v = cur ? (cur.jolly.includes(j.id) && J.jollyAsYes ? 'yes' : cur.verdicts[j.id]) : null;
+    const was = el.dataset.v || '';
+    el.classList.toggle('yes', v === 'yes'); el.classList.toggle('no', v === 'no');
+    el.classList.toggle('jolly', !!(cur && cur.jolly.includes(j.id)));
+    el.querySelector('.vv').textContent = v === 'yes' ? 'SÌ' : v === 'no' ? 'NO' : '—';
+    if ((v || '') !== was && v) gsap.fromTo(el.querySelector('.lamp'), { opacity: 0 }, { opacity: 0.9, duration: 0.25, ease: 'power2.out' }),
+      gsap.fromTo(el, { scale: 1.06 }, { scale: 1, duration: 0.5, ease: 'elastic.out(1, 0.5)' });
+    el.dataset.v = v || '';
+  }
+  if (cur && cur.revealed && cur.score && !wasRevealed) {
+    wasRevealed = true;
+    const o = { n: shownTotal };
+    gsap.fromTo('.total', { scale: 0.7, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: 'back.out(2)' });
+    gsap.to(o, { n: cur.score.total, duration: 1.2, ease: 'power2.out', onUpdate: () => { document.getElementById('tot').textContent = Math.round(o.n); } });
+    shownTotal = cur.score.total;
+  } else if (!(cur && cur.revealed)) { wasRevealed = false; document.getElementById('tot').textContent = '0'; }
+
+  // jolly appena dato (non ripetere l'animazione se la grafica si ricarica dopo minuti)
+  if (lastJollyAt === null) lastJollyAt = J.jollyAt;
+  else if (J.jollyAt && J.jollyAt !== lastJollyAt) { lastJollyAt = J.jollyAt; if (LiveGFX.serverNow() - J.jollyAt < 8000) jollyBurst(J); }
+
+  const show = J.visible && !!cur;
+  if (show && !visible) {
+    visible = true;
+    gsap.killTweensOf(jd); gsap.set(jd, { visibility: 'visible' });
+    gsap.timeline().fromTo(jd, { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power4.out' })
+      .from('.jc', { y: 40, opacity: 0, stagger: 0.07, duration: 0.45, ease: 'power3.out' }, '-=0.3');
+  } else if (!show && visible) {
+    visible = false;
+    gsap.killTweensOf(jd);
+    gsap.to(jd, { opacity: 0, y: 60, duration: 0.4, ease: 'power3.in', onComplete: () => gsap.set(jd, { visibility: 'hidden' }) });
+  }
+
+  // ---------- Finale ----------
+  const F = s.final, R = F.results;
+  const fk = R ? JSON.stringify(R.rows) + F.title : '';
+  if (R && fk !== fnKey) {
+    fnKey = fk;
+    document.getElementById('fnTitle').textContent = F.title;
+    document.getElementById('fnSub').textContent = `Giudici ${R.weightJudges}% · Televoto ${R.weightVote}%`;
+    const fmt = (x) => (Math.round(x * 10) / 10).toLocaleString('it-IT');
+    document.getElementById('fnGrid').innerHTML = '<div class="hd"></div><div class="hd">Finalista</div><div class="hd">Giudici</div><div class="hd">Televoto</div><div class="hd">Totale</div>'
+      + R.rows.map((r) => `<div class="r${r.rank === 1 ? ' first' : ''}"><div class="pos num">${r.rank}</div><div class="nm">${esc(r.name)}</div>
+        <div class="pc num">${fmt(r.judgePct)}<small>%</small></div><div class="pc num">${fmt(r.votePct)}<small>%</small></div>
+        <div class="tot num">${fmt(r.total)}</div></div>`).join('');
+    if (fnVisible) gsap.from('#fn .r > div', { opacity: 0, duration: 0.3 });
+  }
+  const fshow = F.visible && !!R;
+  const fn = document.getElementById('fn');
+  if (fshow && !fnVisible) {
+    fnVisible = true;
+    gsap.killTweensOf(fn); gsap.set(fn, { visibility: 'visible' });
+    // dal basso verso l'alto: il vincitore per ultimo
+    const rows = [...fn.querySelectorAll('.r')].reverse();
+    const tl = gsap.timeline().fromTo(fn, { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.6, ease: 'power3.out' });
+    rows.forEach((r, i) => tl.from(r.children, { x: -50, opacity: 0, duration: 0.45, stagger: 0.05, ease: 'power3.out' }, 0.5 + i * 0.6));
+  } else if (!fshow && fnVisible) {
+    fnVisible = false;
+    gsap.killTweensOf(fn);
+    gsap.to(fn, { opacity: 0, duration: 0.4, onComplete: () => gsap.set(fn, { visibility: 'hidden' }) });
+  }
+}
+LiveGFX.onState(update);
+</script>
+</body>
+</html>

@@ -44,6 +44,8 @@
     <button data-tab="an">📣<span>Annuncio</span><i class="onair-dot" data-dot="announce"></i></button>
     <button data-tab="vt">🗳<span>Televoto</span><i class="onair-dot" data-dot="vote"></i></button>
     <button data-tab="qz">❓<span>Quiz</span><i class="onair-dot" data-dot="quiz"></i></button>
+    <button data-tab="jd">⚖️<span>Giudici</span><i class="onair-dot" data-dot="judges"></i></button>
+    <button data-tab="ss">💾<span>Sessione</span></button>
     <button data-tab="wh">🎡<span>Ruota</span><i class="onair-dot" data-dot="wheel"></i></button>
     <button data-tab="st">💬<span>Sottotitoli</span><i class="onair-dot" data-dot="subtitles"></i></button>
     <button data-tab="ck">🕒<span>Orologio</span><i class="onair-dot" data-dot="clock"></i></button>
@@ -216,6 +218,100 @@
         <div class="sub" style="color:var(--dim);font-size:13px">I telefoni del pubblico devono essere sulla stessa rete del Mac. Vedi il README, sezione Televoto.</div>
         <div id="vtQrPanel" class="qr-panel"></div>
       </details>
+    </div>
+
+    <!-- GIUDICI -->
+    <div class="tab" data-panel="jd" hidden>
+      <div class="onair-row"><h2>Giudici</h2><button class="btn onair admin-only" data-toggle="judges" data-on="judges.show" data-off="judges.hide"></button></div>
+
+      <div class="card" id="jdLive"></div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Candidato in giudizio</h3>
+        <div class="grid2">
+          <label>Partecipante della classifica<select id="jdEntry"></select></label>
+          <label>&nbsp;<button class="btn primary" type="button" id="jdStart" style="width:100%">▶ Inizia il giudizio</button></label>
+        </div>
+        <div class="row-btns">
+          <button class="btn primary big" data-a="judges.reveal" id="jdReveal">🏁 Rivela e assegna i punti</button>
+          <button class="btn big admin-only" data-a="judges.redo" data-confirm="Togliere i punti assegnati e rifare il giudizio?">↺ Rifai</button>
+          <button class="btn big admin-only" data-a="judges.clear">✕ Chiudi</button>
+        </div>
+      </div>
+
+      <div class="card admin-only">
+        <h3 style="margin-top:0">Manche <b id="jdRound" class="num"></b></h3>
+        <div class="grid2">
+          <label>Nome della prossima manche (facoltativo)<input id="jdRoundName" maxlength="30" placeholder="es. Semifinale"></label>
+          <label>&nbsp;<button class="btn" type="button" id="jdNextRound" style="width:100%">⏭ Nuova manche</button></label>
+        </div>
+      </div>
+
+      <div class="card admin-only">
+        <h3 style="margin-top:0">Giudici <small>(massimo 6) · ognuno vota dal telefono con il suo codice</small></h3>
+        <div id="jdList" class="list"></div>
+        <form class="row-btns" id="jdAdd" style="margin-top:10px">
+          <input name="name" maxlength="30" placeholder="Nome del giudice" required style="flex:1">
+          <button class="btn primary">Aggiungi</button>
+        </form>
+        <div id="jdQr" class="qr-panel"></div>
+        <div class="sub" style="color:var(--dim);font-size:13px;margin-top:8px">Pagina dei giudici: <b id="jdUrl"></b> (stessa rete del Mac). Pulsantiere ESP32: <code>POST /api/judge</code> con l'header <code>X-Judge: CODICE</code> e corpo <code>{"v":"yes"}</code>, <code>{"v":"no"}</code> o <code>{"v":"jolly"}</code>.</div>
+      </div>
+
+      <details class="card admin-only">
+        <summary>Regole dei punti</summary>
+        <div class="grid2">
+          <label>Punti per ogni SÌ<input data-cfg="judges.config:yes" type="number" min="0" max="10000" inputmode="numeric"></label>
+          <label>Penalità per ogni NO (0 = il NO azzera solo i punti di quel giudice)<input data-cfg="judges.config:noPenalty" type="number" min="0" max="10000" inputmode="numeric"></label>
+          <label>Bonus del jolly<input data-cfg="judges.config:jollyBonus" type="number" min="0" max="10000" inputmode="numeric"></label>
+          <label>Jolly disponibile<select data-cfg="judges.config:jollyScope"><option value="session">Una volta per tutta la sessione</option><option value="round">Una volta per ogni manche</option></select></label>
+          <label>Il jolly vale anche come SÌ<select data-cfg="judges.config:jollyAsYes"><option value="true">Sì</option><option value="false">No, solo il bonus</option></select></label>
+          <label>Punti anche alla squadra del candidato<select data-cfg="judges.config:teamSum"><option value="false">No</option><option value="true">Sì</option></select></label>
+          <label>Titolo in onda<input data-cfg="judges.config:title" maxlength="40"></label>
+        </div>
+        <div class="row-btns"><button class="btn sm" data-a="judges.resetJolly" data-confirm="Rendere di nuovo disponibile il jolly a tutti i giudici?">↺ Jolly di nuovo disponibili</button></div>
+      </details>
+
+      <div class="card admin-only">
+        <div class="onair-row" style="margin-bottom:6px"><h3 style="margin:0">🏆 Finale <small>(giudici + televoto)</small></h3><button class="btn onair" data-toggle="final" data-on="final.show" data-off="final.hide"></button></div>
+        <div class="grid2">
+          <label>Peso dei giudici (%) · il televoto vale il resto<input data-cfg="final.config:weightJudges" type="number" min="0" max="100" inputmode="numeric"></label>
+          <label>Titolo<input data-cfg="final.config:title" maxlength="40"></label>
+        </div>
+        <label>Finalisti (da 2 a 6)</label>
+        <div id="fnPick" class="pick"></div>
+        <div class="row-btns" style="margin-top:8px">
+          <button class="btn" type="button" id="fnSetup">1 · Conferma i finalisti</button>
+          <button class="btn" data-a="final.vote" data-confirm="Preparare il televoto con i finalisti? La votazione attuale viene salvata nello storico e sostituita.">2 · Prepara il televoto</button>
+          <button class="btn primary" data-a="final.compute">3 · Calcola la classifica</button>
+        </div>
+        <div id="fnInfo" class="sub" style="color:var(--dim);font-size:13px;margin-top:8px"></div>
+        <div id="fnRes"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Ultimi giudizi</h3>
+        <div id="jdHist" class="list"></div>
+      </div>
+    </div>
+
+    <!-- SESSIONE -->
+    <div class="tab" data-panel="ss" hidden>
+      <h2 style="margin-bottom:14px">Sessione</h2>
+      <div class="card admin-only">
+        <label>Nome della sessione<input data-cfg="session.rename:name" maxlength="60" id="ssName"></label>
+        <div class="sub" id="ssInfo" style="color:var(--dim);font-size:13px"></div>
+        <div class="row-btns" style="margin-top:10px">
+          <button class="btn primary" type="button" id="ssSave">💾 Salva ora (.json + .xlsx)</button>
+          <button class="btn" type="button" id="ssNew">✚ Nuova sessione</button>
+        </div>
+        <div class="sub" style="color:var(--dim);font-size:13px;margin-top:8px">LiveGFX salva da solo ogni 5 minuti, prima di una nuova sessione, prima di caricarne una e alla chiusura. Il file <b>.xlsx</b> serve per lavorarci in Excel o Numbers; per ricaricare una sessione si usa il <b>.json</b>.</div>
+      </div>
+      <div class="card admin-only">
+        <h3 style="margin-top:0">Sessioni salvate</h3>
+        <div id="ssList" class="list"></div>
+        <label style="margin-top:10px">📥 Carica una sessione da file (.json esportato da LiveGFX)<input type="file" id="ssImport" accept=".json,application/json"></label>
+      </div>
     </div>
 
     <!-- REGIA OBS -->
@@ -593,5 +689,6 @@
 <div id="toast" class="toast"></div>
 <script src="/vendor/qrcode.js"></script>
 <script src="panel.js"></script>
+<script src="panel-judges.js"></script>
 </body>
 </html>

@@ -26,6 +26,7 @@
       else if (m.t === 'tunnel') { tunnel = m; if (S && role) { renderTunnel(); renderVote(); } }
       else if (m.t === 'login') onLogin(m);
       else if (m.t === 'obs') { OBS = m; if (role) renderObs(); }
+      else if (m.t === 'judgesOnline') { window.LGJudges && window.LGJudges.online(m.ids); }
       else if (m.t === 'obsThumbs') { Object.assign(obsThumbs, m.thumbs); if (role) renderObsThumbs(); }
       else if (m.t === 'ack') {
         const p = pending.get(m.id); pending.delete(m.id);
@@ -38,7 +39,7 @@
   function onLogin(m) {
     if (!m.ok) {
       store.del('livegfx.pin'); pin = null; role = null;
-      $('#loginErr').textContent = 'PIN errato';
+      $('#loginErr').textContent = m.error || 'PIN errato';
       $('#login').hidden = false; $('#app').hidden = true;
       return;
     }
@@ -214,7 +215,8 @@
     const en = S.leaderboard.entries.find((x) => x.id === id); if (!en) return;
     const d = await dialog('Modifica partecipante', [
       { name: 'name', label: 'Nome', value: en.name }, { name: 'sub', label: 'Dettaglio', value: en.sub },
-      { name: 'score', label: 'Punti', type: 'number', value: en.score }]);
+      { name: 'score', label: 'Punti', type: 'number', value: en.score },
+      { name: 'teamId', label: 'Squadra', value: en.teamId || '', options: [['', '— nessuna —'], ...S.scoreboard.teams.map((t) => [t.id, t.name])] }]);
     if (d) send({ type: 'lb.update', id, ...d, score: Number(d.score) });
   }
   async function editGuest(id) {
@@ -291,7 +293,7 @@
       const hiddenOnAir = i >= lb.maxRows ? ' <span class="sub">(fuori schermo)</span>' : '';
       return `<div class="item">
         <div class="rank r${rank}">${rank}</div>
-        <div><div class="name">${esc(e.name)}${hiddenOnAir}</div>${e.sub ? `<div class="sub">${esc(e.sub)}</div>` : ''}</div>
+        <div><div class="name">${esc(e.name)}${hiddenOnAir}</div>${e.sub || e.teamId ? `<div class="sub">${esc([e.sub, (S.scoreboard.teams.find((t) => t.id === e.teamId) || {}).name].filter(Boolean).join(' · '))}</div>` : ''}</div>
         <div class="score num">${e.score}</div>
         <div class="actions">
           <button class="btn sm" data-a="lb.score" data-id="${e.id}" data-delta="-1">−1</button>
@@ -343,6 +345,7 @@
     renderWheel();
     renderQuiz();
     renderSubsEngine();
+    if (window.LGJudges) window.LGJudges.render();
 
     // Timer (form)
     const T = S.timer;
@@ -1017,7 +1020,7 @@ Rispondi SOLO con JSON valido, senza testo prima o dopo, in questo formato:
     const base = `${location.protocol}//${location.host}`;
     const gfx = [['Overlay unico (tutte)', 'overlay'], ['Classifica', 'leaderboard'], ['Ospiti', 'lowerthird'], ['Squadre', 'scoreboard'],
       ['Timer', 'timer'], ['Ticker', 'ticker'], ['Annuncio', 'announce'], ['Televoto', 'vote'], ['Ruota', 'wheel'], ['Quiz', 'quiz'],
-      ['Sottotitoli', 'subtitles'], ['Orologio', 'clock']];
+      ['Sottotitoli', 'subtitles'], ['Orologio', 'clock'], ['Giudici e finale', 'judges']];
     const obsBase = `http://localhost:${location.port || 80}`;
     $('#gfxLinks').innerHTML = gfx.map(([n, f]) => `<div class="link"><b>${n}</b><span>${obsBase}/gfx/${f}.html</span></div>`).join('')
       + `<div class="sub" style="color:var(--dim);font-size:13px;margin-top:6px">Usa "localhost" se OBS è sullo stesso Mac del server. Aggiungi <code>?bg=1</code> per provarle nel browser con uno sfondo.</div>`;
@@ -1030,6 +1033,9 @@ Rispondi SOLO con JSON valido, senza testo prima o dopo, in questo formato:
         || '<div class="empty">Nessuna rete trovata</div>';
     } catch { $('#addrList').textContent = base; }
   }
+
+  // Funzioni condivise con panel-judges.js (scheda Giudici e sessioni)
+  window.LG = { get S() { return S; }, get role() { return role; }, get pin() { return pin; }, send, toast, esc, dialog, $, $$ };
 
   connect();
 })();

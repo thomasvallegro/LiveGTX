@@ -8,7 +8,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
-const { createInitialState, applyAction, OPERATOR_ACTIONS } = require('./lib/state');
+const { createInitialState, applyAction, OPERATOR_ACTIONS, viewFor } = require('./lib/state');
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
@@ -17,6 +17,7 @@ const STATE_FILE = path.join(DATA, 'state.json');
 const UPLOADS = path.join(DATA, 'uploads');
 const themes = require('./lib/themes').createThemes(DATA);
 const CONFIG_FILE = path.join(ROOT, 'config.json');
+const sessions = require('./lib/sessions').createSessions(DATA);
 
 // ---------- Configurazione (porta + PIN) ----------
 function randomPin() { return String(crypto.randomInt(0, 1e6)).padStart(6, '0'); }
@@ -98,11 +99,42 @@ async function dispatchObs(action, role) {
 }
 
 // ---------- Autenticazione ----------
-function roleForPin(pin) {
+// Dopo 5 PIN (o codici giudice) sbagliati dallo stesso indirizzo, blocco temporaneo:
+// 30 s, poi il doppio a ogni nuovo blocco, fino a 15 minuti. Un PIN giusto azzera il conteggio.
+const authFails = new Map();   // ip -> { n, until, blocks }
+function clientIp(req) { return (req && req.socket && req.socket.remoteAddress) || '?'; }
+function authBlocked(ip) {
+  const f = authFails.get(ip);
+  return f && f.until > Date.now() ? Math.ceil((f.until - Date.now()) / 1000) : 0;
+}
+function authResult(ip, ok) {
+  if (ok) { authFails.delete(ip); return; }
+  const f = authFails.get(ip) || { n: 0, until: 0, blocks: 0 };
+  f.n++;
+  if (f.n >= 5) { f.blocks++; f.n = 0; f.until = Date.now() + Math.min(15 * 60, 30 * 2 ** (f.blocks - 1)) * 1000; }
+  authFails.set(ip, f);
+  if (authFails.size > 5000) authFails.clear();
+}
+// Restituisce 'admin' | 'operator' | null, oppure { blocked: secondi }
+function checkPin(pin, ip) {
   if (!pin) return null;
-  if (String(pin) === String(config.adminPin)) return 'admin';
-  if (String(pin) === String(config.operatorPin)) return 'operator';
-  return null;
+  const wait = authBlocked(ip);
+  if (wait) return { blocked: wait };
+  const role = String(pin) === String(config.adminPin) ? 'admin' : String(pin) === String(config.operatorPin) ? 'operator' : null;
+  authResult(ip, !!role);
+  return role;
+}
+function roleForPin(pin, ip) { const r = checkPin(pin, ip); return typeof r === 'string' ? r : null; }
+function blockedMsg(r) { return r && r.blocked ? `Troppi tentativi: riprova tra ${r.blocked} s` : 'PIN errato'; }
+// Codice personale di un giudice (6 caratteri) → giudice
+function judgeForCode(code, ip) {
+  const c = String(code || '').trim().toUpperCase();
+  if (!c) return null;
+  const wait = authBlocked(ip);
+  if (wait) return { blocked: wait };
+  const j = state.judges.list.find((x) => x.code === c);
+  authResult(ip, !!j);
+  return j || null;
 }
 function canDo(role, type) {
   if (role === 'admin') return true;
@@ -115,7 +147,11 @@ function dispatch(action, role) {
   if (!action || typeof action.type !== 'string') return { ok: false, error: 'Azione non valida' };
   if (action.type === 'vote.cast') return { ok: false, error: 'Il voto passa solo dalla pagina di voto' };
   if (action.type === 'cover.logo') return { ok: false, error: 'Il logo si carica dal pannello' };
-  if (action.type === 'themes.sync') return { ok: false, error: 'Azione interna' };
+  if (action.type === 'themes.sync' || action.type === 'session.restore') return { ok: false, error: 'Azione interna' };
+  if ((action.type === 'session.new' || action.type === 'state.reset') && canDo(role, action.type)) {
+    // prima di azzerare, la sessione corrente finisce su disco (.json + .xlsx)
+    try { saveSession(); } catch (e) { return { ok: false, error: 'Salvataggio della sessione non riuscito: ' + e.message }; }
+  }
   if (action.type.startsWith('obs.')) return dispatchObs(action, role);
   if (action.type === 'theme.userDelete') {
     if (!canDo(role, action.type)) return { ok: false, error: 'Permesso negato' };
@@ -126,7 +162,13 @@ function dispatch(action, role) {
   if (action.type === 'subs.clear') { relaySubs({ tipo: 'svuota' }); return { ok: true, rev: state.rev }; }
   if (action.type === 'tunnel.start') { tunnel.start(); return { ok: true, rev: state.rev }; }
   if (action.type === 'tunnel.stop') { tunnel.stop(); return { ok: true, rev: state.rev }; }
-  return applyAndBroadcast(action, false);
+  const r = applyAndBroadcast(action, false);
+  if (r.ok && (action.type === 'judges.newCode' || action.type === 'judges.remove')) {
+    // il vecchio codice non vale più: il telefono di quel giudice deve rientrare
+    for (const c of wss.clients) if (c.judgeId === action.id) { c.judgeId = null; c.send(JSON.stringify({ t: 'judgeLogin', ok: false, error: 'Il tuo codice è stato cambiato dalla regia' })); }
+    broadcastJudgesOnline();
+  }
+  return r;
 }
 
 function applyAndBroadcast(action, lazy) {
@@ -137,7 +179,9 @@ function applyAndBroadcast(action, lazy) {
     return { ok: false, error: e.message };
   }
   state.rev = (state.rev || 0) + 1;
-  if (state.vote.id !== prevVoteId) resetBallots(state.vote.id);   // nuova votazione: registro votanti azzerato
+  sessionDirty = true;
+  if (state.vote.id !== prevVoteId) resetBallots(state.vote.id);
+  if (action.type.startsWith('judges.')) broadcastJudgesOnline();   // nuova votazione: registro votanti azzerato
   scheduleSave();
   if (lazy) broadcastSoon(); else broadcast();
   return { ok: true, rev: state.rev };
@@ -200,10 +244,10 @@ function sendJson(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-function readBody(req) {
+function readBody(req, max = 1e6) {
   return new Promise((resolve, reject) => {
     let body = '';
-    req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy(); });
+    req.on('data', (c) => { body += c; if (body.length > max) { reject(new Error('troppo grande')); req.destroy(); } });
     req.on('end', () => resolve(body));
     req.on('error', reject);
   });
@@ -214,7 +258,10 @@ const server = http.createServer(async (req, res) => {
   const p = decodeURIComponent(url.pathname);
 
   // API: stato (sola lettura)
-  if (p === '/api/state') return sendJson(res, 200, { state, serverNow: Date.now() });
+  if (p === '/api/state') {
+    const role = req.headers['x-pin'] ? roleForPin(req.headers['x-pin'], clientIp(req)) : null;
+    return sendJson(res, 200, { state: viewFor(state, role), serverNow: Date.now() });
+  }
 
   // API: comando. Utile per ESP32, Stream Deck, script, giochi esterni.
   //   POST /api/action   body: {"pin":"123456","type":"lb.score","id":"...","delta":1}
@@ -226,10 +273,13 @@ const server = http.createServer(async (req, res) => {
     } else {
       action = Object.fromEntries(url.searchParams);
       for (const k of ['delta', 'score', 'value', 'duration', 'speed']) if (k in action) action[k] = Number(action[k]);
+      // Il PIN nell'indirizzo finisce nella cronologia e nei log: accettato solo se attivato in config.json
+      if (action.pin && !config.allowPinInUrl) return sendJson(res, 401, { ok: false, error: 'PIN nell\'indirizzo disattivato: usa l\'header X-Pin (oppure "allowPinInUrl": true in config.json)' });
     }
-    const role = roleForPin(action.pin || req.headers['x-pin']);
+    const auth = checkPin(action.pin || req.headers['x-pin'], clientIp(req));
     delete action.pin;
-    if (!role) return sendJson(res, 401, { ok: false, error: 'PIN errato' });
+    if (typeof auth !== 'string') return sendJson(res, auth && auth.blocked ? 429 : 401, { ok: false, error: blockedMsg(auth) });
+    const role = auth;
     Promise.resolve(dispatch(action, role)).then((r) => sendJson(res, r.ok ? 200 : 400, r));
     return;
   }
@@ -256,7 +306,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify(t, null, 2));
   }
   if (p === '/api/themes' && req.method === 'POST') {
-    if (roleForPin(req.headers['x-pin']) !== 'admin') return sendJson(res, 401, { ok: false, error: 'Serve il PIN regia' });
+    if (roleForPin(req.headers['x-pin'], clientIp(req)) !== 'admin') return sendJson(res, 401, { ok: false, error: 'Serve il PIN regia' });
     let body = '';
     try { body = await readBody(req); } catch { return sendJson(res, 413, { ok: false, error: 'File troppo grande' }); }
     let input = body;
@@ -274,7 +324,7 @@ const server = http.createServer(async (req, res) => {
 
   // ---- Logo della copertura: caricamento (solo PIN regia) ----
   if (p === '/api/upload/logo' && req.method === 'POST') {
-    if (roleForPin(req.headers['x-pin']) !== 'admin') return sendJson(res, 401, { ok: false, error: 'Serve il PIN regia' });
+    if (roleForPin(req.headers['x-pin'], clientIp(req)) !== 'admin') return sendJson(res, 401, { ok: false, error: 'Serve il PIN regia' });
     const ext = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/svg+xml': '.svg' }[String(req.headers['content-type']).split(';')[0]];
     if (!ext) return sendJson(res, 400, { ok: false, error: 'Formato non supportato: usa PNG, JPG, WebP o SVG' });
     const chunks = []; let size = 0;
@@ -294,6 +344,50 @@ const server = http.createServer(async (req, res) => {
     if (!full.startsWith(UPLOADS + path.sep)) { res.writeHead(403); return res.end(); }
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     return serveFile(res, full);
+  }
+
+  // ---- Giudici: pagina sul telefono (/g) e API per pulsantiere ESP32 ----
+  if (p === '/g' || p === '/g/' || p === '/giudice') return serveFile(res, path.join(PUBLIC, 'judge', 'index.html'));
+  //   POST /api/judge   header X-Judge: CODICE   body: {"v":"yes"} | {"v":"no"} | {"v":"jolly"}
+  if (p === '/api/judge' && req.method === 'POST') {
+    const j = judgeForCode(req.headers['x-judge'], clientIp(req));
+    if (!j || j.blocked) return sendJson(res, j && j.blocked ? 429 : 401, { ok: false, error: j && j.blocked ? blockedMsg(j) : 'Codice giudice errato' });
+    let body;
+    try { body = JSON.parse(await readBody(req) || '{}'); } catch { return sendJson(res, 400, { ok: false, error: 'JSON non valido' }); }
+    const r = judgeVote(j.id, body.v);
+    return sendJson(res, r.ok ? 200 : 400, r);
+  }
+
+  // ---- Sessioni (solo PIN regia, nell'header X-Pin) ----
+  if (p.startsWith('/api/sessions')) {
+    if (roleForPin(req.headers['x-pin'], clientIp(req)) !== 'admin') return sendJson(res, 401, { ok: false, error: 'Serve il PIN regia' });
+    try {
+      if (p === '/api/sessions' && req.method === 'GET') return sendJson(res, 200, { ok: true, current: state.session, list: sessions.list(), dir: sessions.dir });
+      if (p === '/api/sessions/save' && req.method === 'POST') return sendJson(res, 200, { ok: true, ...saveSession() });
+      if (p === '/api/sessions/file' && req.method === 'GET') {
+        const ext = url.searchParams.get('ext') === 'xlsx' ? 'xlsx' : 'json';
+        const full = sessions.filePath(url.searchParams.get('base'), ext);
+        if (!full) return sendJson(res, 404, { ok: false, error: 'File non trovato' });
+        res.setHeader('Content-Disposition', `attachment; filename="${path.basename(full)}"`);
+        return serveFile(res, full);
+      }
+      if (p === '/api/sessions/load' && req.method === 'POST') {
+        // dal disco (?base=...) oppure un file .json caricato dal pannello (corpo della richiesta)
+        let data;
+        const base = url.searchParams.get('base');
+        if (base) data = sessions.read(base);
+        else {
+          let body;
+          try { body = await readBody(req, 8e6); } catch { return sendJson(res, 413, { ok: false, error: 'File troppo grande (max 8 MB)' }); }
+          try { data = JSON.parse(body); } catch { return sendJson(res, 400, { ok: false, error: 'Il file non è un .json leggibile' }); }
+        }
+        const saved = saveSession();   // la sessione corrente non si perde
+        const r = applyAndBroadcast({ type: 'session.restore', data }, false);
+        if (!r.ok) return sendJson(res, 400, r);
+        return sendJson(res, 200, { ok: true, savedBefore: saved.base, session: state.session });
+      }
+    } catch (e) { return sendJson(res, 400, { ok: false, error: e.message }); }
+    return sendJson(res, 404, { ok: false, error: 'Non trovato' });
   }
 
   // ---- Sottotitoli: solo dal Mac stesso (il programma Python) ----
@@ -406,16 +500,48 @@ function serveFile(res, full, cache = 'no-cache') {
   });
 }
 
+// ---------- Giudici ----------
+// Voto da telefono o pulsantiera: il giudice può votare solo per sé stesso
+function judgeVote(judgeId, v) {
+  if (!state.judges.list.some((j) => j.id === judgeId)) return { ok: false, error: 'Giudice rimosso' };
+  if (v === 'jolly') return applyAndBroadcast({ type: 'judges.jolly', judgeId }, false);
+  if (v === 'yes' || v === 'no' || v === null || v === 'clear') return applyAndBroadcast({ type: 'judges.verdict', judgeId, v: v === 'clear' ? null : v }, false);
+  return { ok: false, error: 'Voto non valido: usa yes, no o jolly' };
+}
+function judgesOnlineMessage() {
+  const ids = new Set();
+  for (const c of wss.clients) if (c.readyState === 1 && c.judgeId) ids.add(c.judgeId);
+  return JSON.stringify({ t: 'judgesOnline', ids: [...ids] });
+}
+let lastOnline = '';
+function broadcastJudgesOnline() {
+  const msg = judgesOnlineMessage();
+  if (msg === lastOnline) return;
+  lastOnline = msg;
+  for (const c of wss.clients) if (c.readyState === 1 && c.role) c.send(msg);
+}
+
+// ---------- Sessioni: .json + .xlsx in data/sessioni/ ----------
+let sessionDirty = false;
+function saveSession() { const r = sessions.save(state); sessionDirty = false; return r; }
+// copia automatica ogni 5 minuti, solo se qualcosa è cambiato
+setInterval(() => { if (sessionDirty) { try { saveSession(); } catch (e) { console.error('Salvataggio sessione:', e.message); } } }, 5 * 60 * 1000);
+
 // ---------- WebSocket ----------
 const wss = new WebSocketServer({ server, path: '/ws' });
 
-function stateMessage() {
-  return JSON.stringify({ t: 'state', state, serverNow: Date.now() });
+// Ogni client riceve la vista adatta al suo ruolo (vedi viewFor in lib/state.js)
+function stateMessage(role) {
+  return JSON.stringify({ t: 'state', state: viewFor(state, role || null), serverNow: Date.now() });
 }
 function broadcast() {
   clearTimeout(soonTimer); soonTimer = null;
-  const msg = stateMessage();
-  for (const c of wss.clients) if (c.readyState === 1) c.send(msg);
+  const cache = {};
+  for (const c of wss.clients) {
+    if (c.readyState !== 1) continue;
+    const r = c.role === 'admin' || c.role === 'operator' ? c.role : 'public';
+    c.send(cache[r] || (cache[r] = stateMessage(r === 'public' ? null : r)));
+  }
 }
 // Con tanti voti al secondo, raggruppa gli aggiornamenti (max ~6 al secondo)
 let soonTimer = null;
@@ -429,8 +555,10 @@ setInterval(() => {
   if (now !== subsConnected) { subsConnected = !!now; broadcastSubsStatus(); }
 }, 1000);
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
   ws.role = null; // le grafiche ricevono lo stato senza PIN; i comandi richiedono il login
+  ws.ip = clientIp(req);
+  ws.on('close', () => { if (ws.judgeId) broadcastJudgesOnline(); });
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
   ws.send(stateMessage());
@@ -441,9 +569,23 @@ wss.on('connection', (ws) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (msg.t === 'login') {
-      ws.role = roleForPin(msg.pin);
-      ws.send(JSON.stringify({ t: 'login', ok: !!ws.role, role: ws.role }));
-      if (ws.role) ws.send(obsMessage());
+      const auth = checkPin(msg.pin, ws.ip);
+      ws.role = typeof auth === 'string' ? auth : null;
+      ws.send(JSON.stringify({ t: 'login', ok: !!ws.role, role: ws.role, error: ws.role ? undefined : blockedMsg(auth) }));
+      if (ws.role) { ws.send(stateMessage(ws.role)); ws.send(obsMessage()); ws.send(judgesOnlineMessage()); }
+      return;
+    }
+    if (msg.t === 'judgeLogin') {   // telefono di un giudice
+      const j = judgeForCode(msg.code, ws.ip);
+      if (!j || j.blocked) { ws.send(JSON.stringify({ t: 'judgeLogin', ok: false, error: j && j.blocked ? blockedMsg(j) : 'Codice errato' })); return; }
+      ws.role = null; ws.judgeId = j.id;
+      ws.send(JSON.stringify({ t: 'judgeLogin', ok: true, id: j.id, name: j.name }));
+      broadcastJudgesOnline();
+      return;
+    }
+    if (msg.t === 'judge') {
+      const r = ws.judgeId ? judgeVote(ws.judgeId, msg.v) : { ok: false, error: 'Non autenticato' };
+      ws.send(JSON.stringify({ t: 'ack', id: msg.id, ...r }));
       return;
     }
     if (msg.t === 'thumbs') { ws.wantThumbs = !!msg.on && !!ws.role; return; }
@@ -514,6 +656,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`\n  Overlay unico per OBS:    http://localhost:${PORT}/gfx/overlay.html`);
   const lan = lanAddresses().find((a) => !a.tailscale);
   if (lan) console.log(`  Pagina di voto (pubblico): http://${lan.ip}:${PORT}/v`);
+  if (lan) console.log(`  Pagina dei giudici:        http://${lan.ip}:${PORT}/g`);
   console.log(`\n  PIN REGIA     : ${config.adminPin}`);
   console.log(`  PIN OPERATORE : ${config.operatorPin}   (solo punteggi e dati, niente "in onda")`);
   console.log(`  (li cambi in config.json)\n${line}\n  Per chiudere: Ctrl+C oppure chiudi questa finestra\n`);
@@ -524,6 +667,7 @@ function flushAndExit() {
   tunnel.stop();
   try { fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2)); } catch { /* */ }
   try { fs.writeFileSync(BALLOTS_FILE, JSON.stringify(ballots)); } catch { /* */ }
+  try { if (sessionDirty) saveSession(); } catch { /* */ }
   process.exit(0);
 }
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, flushAndExit);
