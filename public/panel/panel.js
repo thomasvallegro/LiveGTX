@@ -533,11 +533,20 @@
   });
 
   // ---------- Sfondi ----------
-  const STYLE_NAMES = { fluid: 'Fluido', scroll: 'Scorrimento', aurora: 'Aurora', waves: 'Onde', bokeh: 'Bokeh' };
+  const STYLE_NAMES = { fluid: 'Fluido', scroll: 'Scorrimento', aurora: 'Aurora', waves: 'Onde', bokeh: 'Bokeh',
+    grid: 'Griglia retrò', warp: 'Iperspazio', hex: 'Esagoni', rays: 'Raggi', plasma: 'Plasma', tunnel: 'Tunnel', stage: 'Luci da palco', topo: 'Topografico' };
   const COLOR_HINT = {
     fluid: 'ogni colore è una macchia', scroll: 'dal primo all\'ultimo, avanti e indietro',
     aurora: 'il primo è il cielo, gli altri le bande di luce', waves: 'il primo è il fondo, gli altri le onde dal fondo in avanti',
     bokeh: 'i primi due fanno il fondo, gli altri i cerchi',
+    grid: 'il primo è il fondo, quelli centrali cielo e griglia, l\'ultimo il sole',
+    warp: 'il primo è lo spazio, gli altri le scie, l\'ultimo il bagliore centrale',
+    hex: 'le celle prendono i colori dal primo all\'ultimo; l\'ultimo è anche il bordo',
+    rays: 'il primo sono i raggi spenti, gli ultimi quelli accesi e il centro',
+    plasma: 'dal primo all\'ultimo, avanti e indietro',
+    tunnel: 'ogni anello prende un colore; il primo è anche il fondo lontano',
+    stage: 'il primo è il buio della sala, gli altri i fasci di luce',
+    topo: 'il primo è il fondo, gli altri le curve di livello dal basso in alto',
   };
   function renderBg() {
     const B = S.background;

@@ -4,7 +4,7 @@
    I cambi di colore e dei cursori sono morbidi; il cambio di stile fa una dissolvenza. */
 (function () {
   'use strict';
-  const STYLE_ID = { fluid: 0, scroll: 1, aurora: 2, waves: 3, bokeh: 4 };
+  const STYLE_ID = { fluid: 0, scroll: 1, aurora: 2, waves: 3, bokeh: 4, grid: 5, warp: 6, hex: 7, rays: 8, plasma: 9, tunnel: 10, stage: 11, topo: 12 };
 
   const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
   const FRAG = `
@@ -80,7 +80,7 @@ void main(){
       col *= 1.0 - 0.28 * exp(-max(p.y - y, 0.0) * 28.0) * (1.0 - m);     // ombra sopra la cresta
       col = mix(col, lc, m);
     }
-  } else {                      // BOKEH: cerchi sfocati che salgono
+  } else if (uStyle == 4) {     // BOKEH: cerchi sfocati che salgono
     col = mix(uC[0], pal(0.35) * 0.55, uv.y);
     for (int k = 0; k < 34; k++) {
       float fk = float(k);
@@ -93,6 +93,106 @@ void main(){
       vec3 bc = pal(0.3 + 0.7 * fract(h5 * 3.1 + 0.2));
       col = 1.0 - (1.0 - col) * (1.0 - bc * a);
     }
+  } else if (uStyle == 5) {     // GRIGLIA RETRÒ: pavimento a griglia verso l'orizzonte, sole a strisce
+    float hz = -0.04;
+    if (p.y > hz) {
+      float sky = (p.y - hz) / 0.55;
+      col = mix(pal(0.33) * 0.85, pal(0.0) * 0.55, clamp(sky, 0.0, 1.0));
+      vec2 sp = p - vec2(0.0, hz + 0.2);
+      float sr = 0.21;
+      float sd = length(sp);
+      float stripe = step(0.5, fract((sp.y + 0.3) * 22.0 - t * 0.6)) + step(0.0, sp.y + 0.04);
+      float sun = smoothstep(sr, sr - 0.004, sd) * clamp(stripe, 0.0, 1.0);
+      vec3 sc = mix(pal(0.66), pal(1.0), clamp(sp.y / sr * 0.5 + 0.5, 0.0, 1.0));
+      col = mix(col, sc, sun);
+      col += pal(1.0) * exp(-sd * sd * 9.0) * 0.35;
+    } else {
+      float d = hz - p.y;
+      float z = 0.22 / d;
+      vec2 g = vec2(p.x * z * (1.0 + 1.2 * uInt), z + t * 1.4);
+      vec2 f = abs(fract(g) - 0.5);
+      float line = smoothstep(0.42, 0.5, max(f.x, f.y));
+      float fade = exp(-z * 0.12);
+      col = pal(0.0) * 0.28 + pal(0.66) * line * fade * 1.4;
+      col += pal(1.0) * exp(-d * 22.0) * 0.55;
+    }
+  } else if (uStyle == 6) {     // IPERSPAZIO: scie di stelle che escono dal centro
+    float r = length(p), a = atan(p.y, p.x) / 6.28318 + 0.5;
+    col = pal(0.0) * (0.55 - 0.3 * r);
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k);
+      float sectors = 90.0 + 70.0 * fk;
+      float s = floor(a * sectors);
+      float h = hash1(s + fk * 37.0);
+      float pos = fract(h * 7.31 + t * (0.15 + 0.35 * h) * (0.5 + uInt));
+      float rr = pos * pos * 1.1;
+      float len = 0.01 + 0.3 * pos * (0.3 + uInt);
+      float ang = abs(fract(a * sectors) - 0.5);
+      float streak = smoothstep(0.22, 0.0, ang) * smoothstep(len, 0.0, rr - r) * step(r, rr) * step(0.35, h);
+      col += pal(0.3 + 0.7 * fract(h * 3.7)) * streak * (0.4 + pos * 1.4);
+    }
+    col += pal(1.0) * exp(-r * r * 30.0) * 0.45;
+  } else if (uStyle == 7) {     // ESAGONI: celle che pulsano
+    vec2 u = p * (12.0 - 7.0 * uInt);
+    vec2 r2 = vec2(1.0, 1.7320508), h2 = r2 * 0.5;
+    vec2 a1 = mod(u, r2) - h2, b1 = mod(u - h2, r2) - h2;
+    vec2 gv = dot(a1, a1) < dot(b1, b1) ? a1 : b1;
+    vec2 id = floor((u - gv) * 4.0 + 0.5) / 4.0;   // arrotondato: tutta la cella ha lo stesso id (niente righe)
+    float hd = max(dot(abs(gv), normalize(vec2(1.0, 1.7320508))), abs(gv.x));
+    float n = noise(id * 0.23 + vec2(t * 0.22, -t * 0.17));
+    float pulse = 0.5 + 0.5 * sin(t * 1.4 + hash(id) * 6.2832);
+    col = pal(n) * (0.25 + 0.6 * n * (0.5 + 0.5 * pulse));
+    col *= smoothstep(0.5, 0.42, hd);
+    col += pal(1.0) * smoothstep(0.44, 0.5, hd) * 0.35 * pulse * n;
+  } else if (uStyle == 8) {     // RAGGI: raggiera che ruota, da quiz televisivo
+    float r = length(p);
+    float n = 2.0 * floor(5.0 + 11.0 * uInt);
+    float x = (atan(p.y, p.x) / 6.28318 + 0.5 + t * 0.03) * n;
+    float sec = fract(x);
+    float alt = mod(floor(x), 2.0);
+    float soft = smoothstep(0.0, 0.05, sec) * smoothstep(1.0, 0.95, sec);
+    vec3 lit = mix(pal(0.6), pal(1.0), 0.5 + 0.5 * sin(t * 0.6));
+    col = mix(pal(0.0), lit * 0.85, alt * soft);
+    col = mix(col, pal(0.3) * 0.6, smoothstep(0.2, 0.9, r) * 0.5);
+    col += pal(1.0) * exp(-r * r * 14.0) * 0.6;
+  } else if (uStyle == 9) {     // PLASMA: colori che si rincorrono
+    vec2 q = p * (2.0 + 4.0 * uInt);
+    float v = sin(q.x + t) + sin(q.y * 1.3 - t * 0.8) + sin((q.x + q.y) * 0.7 + t * 0.6)
+            + sin(length(q + vec2(sin(t * 0.3), cos(t * 0.4)) * 2.0) * 1.5 - t);
+    col = pal(0.5 + 0.5 * sin(v * 1.1));
+  } else if (uStyle == 10) {    // TUNNEL: anelli che vengono verso di te
+    float r = length(p) + 0.001;
+    float a = atan(p.y, p.x) / 6.28318 + 0.5;
+    float z = 3.2 / r + t * 2.2;
+    float ring = fract(z);
+    float idx = floor(z);
+    float seg = fract(a * 12.0 + z * 0.35 * uInt);
+    col = pal(0.25 + 0.75 * fract(idx * 0.29)) * (0.55 + 0.45 * smoothstep(0.0, 0.12, ring) * smoothstep(1.0, 0.88, ring));
+    col *= 0.82 + 0.18 * smoothstep(0.45, 0.55, seg);
+    col = mix(pal(0.0) * 0.2, col, smoothstep(0.02, 0.4, r));   // il centro è lontano: sfuma nel buio
+  } else if (uStyle == 11) {    // LUCI DA PALCO: fasci di luce che si muovono nella nebbia
+    float haze = fbm(p * 2.2 + vec2(t * 0.06, t * 0.02));
+    col = uC[0] * (0.45 + 0.35 * uv.y) * (0.8 + 0.4 * haze);
+    for (int i = 1; i < 5; i++) {
+      if (float(i) >= uN) break;
+      float fi = float(i);
+      vec2 o = vec2(((fi - 0.5) / max(uN - 1.0, 1.0) - 0.5) * asp * 1.05, 0.62);
+      float ang = sin(t * (0.35 + 0.08 * fi) + fi * 1.9) * 0.55;
+      vec2 dir = vec2(sin(ang), -cos(ang));
+      vec2 v = p - o;
+      float along = dot(v, dir);
+      float perp = abs(v.x * dir.y - v.y * dir.x);
+      float w = 0.015 + along * (0.08 + 0.12 * uInt);
+      float beam = smoothstep(w, w * 0.15, perp) * step(0.0, along) * exp(-along * 0.7);
+      col += uC[i] * beam * (0.45 + 0.6 * haze);
+      col += uC[i] * exp(-dot(v, v) * 300.0) * 0.8;       // la lampada
+    }
+  } else {                      // TOPOGRAFICO: curve di livello che si spostano lente
+    float h = fbm(p * (1.3 + 1.8 * uInt) + vec2(t * 0.05, t * 0.03)) + 0.12 * sin(t * 0.25);
+    float f = fract(h * 16.0);
+    float d = min(f, 1.0 - f);
+    float line = smoothstep(0.07, 0.0, d);
+    col = pal(0.0) * 0.55 + pal(clamp(h * 1.5 - 0.2, 0.0, 1.0)) * (0.12 + line * 0.85);
   }
 
   col *= uBri;

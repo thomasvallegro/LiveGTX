@@ -26,7 +26,7 @@ Grafiche live animate per OBS, aggiornabili in tempo reale da un pannello web, a
 | Ruota della fortuna | Fino a 40 spicchi (lista libera, classifica o squadre). L'estrazione la fa il server, poi la ruota gira e rallenta fino all'estratto. "Togli l'estratto" per estrazioni senza ripetizioni. |
 | Sottotitoli | Sottotitoli live stile TikTok dal microfono, offline (programma in `sottotitoli/`). Pausa, posizione, dimensione e colore dal pannello. |
 | Orologio | Ora del Mac, con etichetta, secondi e data facoltativi, in uno dei quattro angoli. |
-| Sfondo animato | Fonte a schermo intero da mettere in fondo alla scena. 5 stili (Fluido, Scorrimento, Aurora, Onde, Bokeh), da 2 a 5 colori scelti da te, velocità, intensità, angolo, luminosità, grana. Preset salvabili. |
+| Sfondo animato | Fonte a schermo intero da mettere in fondo alla scena. 13 stili (Fluido, Scorrimento, Aurora, Onde, Bokeh, Griglia retrò, Iperspazio, Esagoni, Raggi, Plasma, Tunnel, Luci da palco, Topografico), da 2 a 5 colori scelti da te, velocità, intensità, angolo, luminosità, grana. Preset salvabili. |
 | Copertura | Schermo intero che entra sopra tutto (dissolvenza, tendina, zoom, cerchio) per nascondere le fonti: titolo, sottotitolo e logo caricato da te, sopra uno sfondo animato. |
 
 Sette temi, da Impostazioni → Tema grafico, in diretta:
@@ -268,7 +268,7 @@ Comandi principali:
 | `subs.show` / `subs.hide` / `subs.pause` / `subs.resume` / `subs.clear` | |
 | `subs.config` | `position`, `words`, `size`, `hideAfter`, `highlight` |
 | `clock.show` / `clock.hide` / `clock.config` | `label`, `seconds`, `date`, `position` |
-| `bg.set` | `style` (`fluid`/`scroll`/`aurora`/`waves`/`bokeh`), `colors` (2–5 `#RRGGBB`), `speed`, `intensity`, `angle`, `brightness`, `grain` |
+| `bg.set` | `style` (`fluid`/`scroll`/`aurora`/`waves`/`bokeh`/`grid`/`warp`/`hex`/`rays`/`plasma`/`tunnel`/`stage`/`topo`), `colors` (2–5 `#RRGGBB`), `speed`, `intensity`, `angle`, `brightness`, `grain` |
 | `bg.presetSave` / `bg.presetLoad` / `bg.presetDelete` | `name` / `id` / `id` |
 | `cover.show` / `cover.hide` / `cover.config` | `title`, `subtitle`, `look` (`bg` o id preset), `transition` (`fade`/`wipe`/`zoom`/`iris`), `showLogo` |
 
