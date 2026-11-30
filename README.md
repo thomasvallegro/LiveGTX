@@ -175,12 +175,26 @@ totale = 65 × (punti giudici del finalista ÷ punti giudici di tutti i finalist
 
 I pesi si cambiano dal pannello. Contano i punti dei giudici della manche in corso quando confermi i finalisti.
 
+## Lotteria a numerino (🎟️)
+
+Chi inquadra il **QR del televoto** (anche da internet, con il collegamento online attivo) può prendere un numero, come al banco della macelleria: il primo riceve l'1, poi 2, 3… Un numero per telefono.
+
+- **Nickname:** lo sceglie la persona; se lascia vuoto ne riceve uno automatico (es. "Volpe Furba").
+- **Codice di controllo:** ogni biglietto ha un codice di 4 caratteri, visibile sul telefono e in regia. Il vincitore mostra il telefono: se il codice coincide, il premio è suo.
+- **Estrazione:** con la **busta** (una lettera esce dalla busta con numero e nickname, qualsiasi numero di biglietti) o con la **ruota** (fino a 40 biglietti in gioco). Il numero è estratto dal Mac tra tutti i biglietti in gioco.
+- **Il vincitore** esce dalle estrazioni successive ed entra in classifica (con nickname e "Biglietto n. X"); si può disattivare nelle impostazioni. **Annulla** rimette in gioco l'ultimo estratto.
+- **Sul telefono:** durante l'estrazione compare l'animazione della busta; poi il numero estratto, e al vincitore "HAI VINTO!" con vibrazione. Il numero arriva ai telefoni solo a fine animazione.
+- **Doppioni:** chi apre la pagina in navigazione privata riceve un altro numero (come per il televoto). Dalla regia si può annullare un biglietto; dalla stessa rete si possono prendere al massimo 20 numeri al minuto.
+- La pagina del pubblico mostra solo ciò che è attivo (televoto aperto, iscrizioni, biglietto, estrazione); altrimenti una schermata d'attesa.
+
+I biglietti e le estrazioni finiscono nei fogli **Biglietti** ed **Estrazioni** dell'export .xlsx. Una nuova sessione riparte dal numero 1.
+
 ## Sessioni: salvataggio .json + .xlsx
 
 Scheda **💾 Sessione**. Ogni sessione (una gara, una serata) viene salvata in `data/sessioni/` come due file con lo stesso nome:
 
 - **`.json`** — copia completa: è quella che LiveGFX ricarica.
-- **`.xlsx`** — gli stessi dati in fogli per Excel o Numbers: Riepilogo, Classifica (con i punti divisi per origine: giudici, jolly, quiz, manuali), Squadre, Giudizi (voto di ogni giudice), Televoti, Finale, Registro punti (ogni variazione con orario).
+- **`.xlsx`** — gli stessi dati in fogli per Excel o Numbers: Riepilogo, Classifica (con i punti divisi per origine: giudici, jolly, quiz, manuali), Squadre, Giudizi (voto di ogni giudice), Televoti, Finale, Biglietti, Estrazioni, Registro punti (ogni variazione con orario).
 
 Il salvataggio è automatico ogni 5 minuti (se qualcosa è cambiato), prima di una nuova sessione, prima di caricarne un'altra, prima del Reset totale e alla chiusura. **Carica** ripristina classifica, squadre, giudici (jolly usati compresi), storici e registro; temi, macro e impostazioni OBS restano quelli attuali. La sessione in corso viene sempre salvata prima.
 
@@ -369,6 +383,7 @@ Ti è venuto bene? Proponilo al progetto con una Pull Request (file in `temi-com
 server.js           server: file, WebSocket, API, PIN
 lib/state.js        tutte le azioni e i dati dell'evento
 lib/judges.js       giudici, jolly, finale ponderata, sessioni
+lib/lottery.js      lotteria a numerino (biglietti ed estrazioni)
 lib/points.js       registro di ogni variazione di punteggio
 lib/sessions.js     salvataggio/caricamento sessioni e fogli dell'export
 lib/xlsx.js         scrittore .xlsx senza dipendenze

@@ -9,6 +9,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const { createInitialState, applyAction, OPERATOR_ACTIONS, viewFor } = require('./lib/state');
+const { phoneView } = require('./lib/lottery');
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
@@ -147,7 +148,7 @@ function dispatch(action, role) {
   if (!action || typeof action.type !== 'string') return { ok: false, error: 'Azione non valida' };
   if (action.type === 'vote.cast') return { ok: false, error: 'Il voto passa solo dalla pagina di voto' };
   if (action.type === 'cover.logo') return { ok: false, error: 'Il logo si carica dal pannello' };
-  if (action.type === 'themes.sync' || action.type === 'session.restore') return { ok: false, error: 'Azione interna' };
+  if (action.type === 'themes.sync' || action.type === 'session.restore' || action.type === 'lot.join') return { ok: false, error: 'Azione interna' };
   if ((action.type === 'session.new' || action.type === 'state.reset') && canDo(role, action.type)) {
     // prima di azzerare, la sessione corrente finisce su disco (.json + .xlsx)
     try { saveSession(); } catch (e) { return { ok: false, error: 'Salvataggio della sessione non riuscito: ' + e.message }; }
@@ -206,10 +207,13 @@ function voterToken(req) {
   const m = /(?:^|;\s*)lgv=([a-f0-9]{32})/.exec(req.headers.cookie || '');
   return m ? m[1] : null;
 }
+// Impronta del cookie: il server non conserva il cookie vero nello stato
+const tokHash = (token) => (token ? crypto.createHash('sha256').update('lgv:' + token).digest('hex').slice(0, 24) : '');
 function publicVote(token) {
   const v = state.vote;
   const showResults = v.revealed;
   return {
+    lot: phoneView(state, tokHash(token), Date.now()),
     id: v.id, question: v.question, open: v.open, mode: v.mode, full: v.voters >= v.maxVoters,
     options: v.options.map((o) => ({ id: o.id, text: o.text, color: o.color, ...(showResults ? { count: o.count } : {}) })),
     revealed: v.revealed, myVote: token ? ballots.voted[token] || null : null,
@@ -410,6 +414,7 @@ const VOTE_FILES = {   // gli unici file che la pagina di voto può chiedere
   '/vendor/fonts/inter-latin-400-normal.woff2': true, '/vendor/fonts/inter-latin-800-normal.woff2': true,
 };
 const postTimes = new Map();   // token -> tempi degli ultimi invii (anti-raffica)
+const lotTimes = new Map();    // indirizzo -> richieste di biglietto nell'ultimo minuto (molte persone possono condividere una rete)
 async function handleVote(req, res, p, online) {
   if (p === '/v' || p === '/v/' || p === '/vote' || p === '/vote/' || (online && p === '/')) {
     if (!voterToken(req)) {
@@ -424,9 +429,26 @@ async function handleVote(req, res, p, online) {
     const body = JSON.stringify(publicVote(voterToken(req)));
     const tag = '"' + crypto.createHash('sha1').update(body).digest('base64').slice(0, 16) + '"';
     const inm = String(req.headers['if-none-match'] || '').replace(/^W\//, '');
-    if (inm === tag) { res.writeHead(304, { ETag: tag, 'Cache-Control': 'no-cache' }); res.end(); return true; }
-    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-cache', ETag: tag });
+    const sn = { 'X-Server-Now': String(Date.now()) };   // orologio del Mac, per sincronizzare l'animazione dell'estrazione
+    if (inm === tag) { res.writeHead(304, { ETag: tag, 'Cache-Control': 'no-cache', ...sn }); res.end(); return true; }
+    res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-cache', ETag: tag, ...sn });
     res.end(body);
+    return true;
+  }
+  // Lotteria: prendi il numero (un telefono = un numero)
+  if (p === '/api/lot' && req.method === 'POST') {
+    const token = voterToken(req);
+    if (!token) { sendJson(res, 400, { ok: false, error: 'Ricarica la pagina e riprova' }); return true; }
+    const ip = online ? String(req.headers['cf-connecting-ip'] || 'tunnel') : clientIp(req);
+    const now = Date.now();
+    const times = (lotTimes.get(ip) || []).filter((t) => now - t < 60000);
+    if (times.length >= 20) { sendJson(res, 429, { ok: false, error: 'Troppe richieste da questa rete, riprova tra un minuto' }); return true; }
+    times.push(now); lotTimes.set(ip, times);
+    if (lotTimes.size > 5000) lotTimes.clear();
+    let body;
+    try { body = JSON.parse(await readBody(req, 2000) || '{}'); } catch { sendJson(res, 400, { ok: false, error: 'Dati non validi' }); return true; }
+    const r = applyAndBroadcast({ type: 'lot.join', tok: tokHash(token), name: body.name }, true);
+    sendJson(res, r.ok ? 200 : 400, { ...r, vote: publicVote(token) });
     return true;
   }
   if (p === '/api/vote' && req.method === 'POST') {

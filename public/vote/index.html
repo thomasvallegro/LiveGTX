@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0e1a">
-<title>Vota</title>
+<title>LiveGFX</title>
 <style>
   @font-face { font-family: 'Inter'; font-weight: 400; src: url('/vendor/fonts/inter-latin-400-normal.woff2') format('woff2'); }
   @font-face { font-family: 'Inter'; font-weight: 800; src: url('/vendor/fonts/inter-latin-800-normal.woff2') format('woff2'); }
@@ -35,18 +35,57 @@
   .msg.err { border-color: #ff4d6a; color: #ff8fa3; }
   .big { font-size: 46px; line-height: 1; margin-bottom: 8px; }
   .dim { color: var(--dim); font-size: 14px; }
+  /* Biglietto (lotteria) */
+  .ticket { position: relative; margin: 0 0 26px; padding: 18px 20px; border-radius: 20px; background: linear-gradient(135deg, #252f57, #171d36);
+    border: 2px dashed #3b4775; display: flex; align-items: center; gap: 18px; }
+  .ticket .n { font: 800 64px/1 Inter, sans-serif; color: var(--acc); min-width: 92px; text-align: center; }
+  .ticket .n small { display: block; font-size: 12px; letter-spacing: .16em; color: var(--dim); margin-bottom: 4px; }
+  .ticket .who { font-weight: 800; font-size: 21px; }
+  .ticket .code { margin-top: 6px; font-size: 14px; color: var(--dim); }
+  .ticket .code b { font-family: ui-monospace, Menlo, monospace; letter-spacing: .2em; color: var(--text); font-size: 17px; }
+  .ticket.won { border: 2px solid var(--green); box-shadow: 0 0 30px rgba(61, 255, 160, .35); }
+  .ticket.off { opacity: .5; }
+  .join { margin: 0 0 26px; padding: 18px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); }
+  .join h2 { margin: 4px 0 6px; font-size: 22px; }
+  .join input { width: 100%; margin-top: 10px; padding: 15px; border-radius: 14px; border: 2px solid var(--line); background: #0f1426; color: var(--text); font: 800 19px Inter, sans-serif; }
+  .sep { height: 1px; background: var(--line); margin: 0 0 22px; }
+  #drawFx { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: #080a14; text-align: center; padding: 24px; }
+  #drawFx .env { font-size: 110px; animation: shake .5s infinite; }
+  #drawFx .t { font: 800 26px Inter, sans-serif; }
+  #drawFx .num { font: 800 120px/1 Inter, sans-serif; color: var(--acc); }
+  #drawFx .nm { font: 800 28px Inter, sans-serif; }
+  #drawFx.win { background: radial-gradient(circle, rgba(61, 255, 160, .32), transparent 65%), #080a14; }
+  #drawFx.win .t { color: var(--green); font-size: 40px; }
+  @keyframes shake { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-8deg) scale(1.05) } 75% { transform: rotate(8deg) scale(1.05) } }
+  .idle { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 0 12px; }
+  .idle-t { font: 800 26px Inter, sans-serif; }
+  .pulse { width: 22px; height: 22px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 0 rgba(255, 225, 77, .6); animation: pulse 2s infinite; margin-bottom: 6px; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 225, 77, .55); } 70% { box-shadow: 0 0 0 26px rgba(255, 225, 77, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 225, 77, 0); } }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <div class="kicker" id="kicker">Televoto</div>
-  <h1 id="q">Caricamento…</h1>
-  <div class="opts" id="opts"></div>
-  <button class="btn" id="send" hidden disabled>Conferma il voto</button>
-  <div class="msg" id="msg" hidden></div>
-  <p class="dim" style="text-align:center;margin-top:26px">Un solo voto per telefono. Il voto non si può cambiare.</p>
+  <div class="msg err" id="toast" hidden style="margin:0 0 18px"></div>
+  <div id="lot"></div>
+  <!-- Televoto: visibile solo mentre è aperto (o per mostrare i risultati a chi ha votato) -->
+  <section id="voteSec" hidden>
+    <div class="kicker" id="kicker">Televoto</div>
+    <h1 id="q"></h1>
+    <div class="opts" id="opts"></div>
+    <button class="btn" id="send" hidden disabled>Conferma il voto</button>
+    <div class="msg" id="msg" hidden></div>
+    <p class="dim" style="text-align:center;margin-top:26px">Un solo voto per telefono. Il voto non si può cambiare.</p>
+  </section>
+  <!-- Niente di attivo: solo una schermata d'attesa -->
+  <section id="idle" class="idle">
+    <div class="pulse"></div>
+    <div class="idle-t" id="idleT">Collegamento…</div>
+    <div class="dim">Tieni aperta questa pagina: cambierà da sola quando ci sarà da votare o un'estrazione.</div>
+  </section>
 </main>
+<div id="drawFx" hidden></div>
 <script>
 (function () {
   const $ = (s) => document.querySelector(s);
@@ -54,11 +93,81 @@
   const COL = { yellow: 'var(--yellow)', green: 'var(--green)', cyan: 'var(--cyan)', magenta: 'var(--magenta)', orange: 'var(--orange)', white: 'var(--white)' };
   let V = null, sel = null, busy = false, key = '';
 
+  let toastTimer;
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 5000); }
   function msg(text, cls) { const m = $('#msg'); m.hidden = !text; m.className = 'msg ' + (cls || ''); m.innerHTML = text || ''; }
 
+  // ---------- Lotteria: biglietto, iscrizione, estrazione ----------
+  let offset = 0, lotKey = '', fxTimer = null, seenDraw = null, joining = false;
+  function renderLot() {
+    const L = V && V.lot; const box = $('#lot');
+    if (!L) { box.innerHTML = ''; return; }
+    const k = JSON.stringify([L.open, L.ticket, L.draw && L.draw.done, L.draw && L.draw.n, joining]);   // senza il conteggio: non cancella il nickname mentre lo scrivi
+    if (k !== lotKey) {
+      lotKey = k;
+      const t = L.ticket;
+      if (t) {
+        box.innerHTML = `<div class="kicker">${esc(L.title)}</div><div class="ticket${t.won ? ' won' : ''}${t.off ? ' off' : ''}" style="margin-top:10px">
+          <div class="n"><small>NUMERO</small>${t.n}</div>
+          <div><div class="who">${esc(t.name)}</div>
+          <div class="code">Codice di controllo <b>${esc(t.code)}</b></div>
+          <div class="dim" style="margin-top:6px">${t.off ? 'Biglietto annullato dalla regia' : t.won ? '🏆 <b style="color:var(--green)">Estratto! Mostra questo schermo alla regia.</b>' : 'Tieni aperta questa pagina: ti avvisa se vieni estratto.'}</div></div></div>
+          ${L.draw && L.draw.done && !L.draw.mine ? `<div class="dim" style="margin:-14px 0 22px">Ultimo estratto: <b>n. ${L.draw.n}</b> · ${esc(L.draw.name)}</div>` : ''}<div class="sep lot-sep"></div>`;
+      } else if (L.open) {
+        box.innerHTML = `<div class="join"><div class="kicker">${esc(L.title)}</div><h2>Prendi il tuo numero</h2>
+          <div class="dim">Scrivi un nickname oppure lascia vuoto: te ne diamo uno noi.</div>
+          <input id="nick" maxlength="20" placeholder="Nickname (facoltativo)" autocomplete="nickname">
+          <button class="btn" id="joinBtn" ${joining ? 'disabled' : ''}>${joining ? 'Un attimo…' : '🎟️ Prendi il numero'}</button>
+          <div class="dim" style="margin-top:10px">Un numero per telefono · <span id="lotCount"></span> iscritti</div></div><div class="sep lot-sep"></div>`;
+      } else box.innerHTML = '';
+    }
+    const lc = $('#lotCount'); if (lc) lc.textContent = L.count;
+    // estrazione: animazione a tutto schermo mentre è in corso, poi il risultato
+    const d = L.draw, fx = $('#drawFx');
+    if (d && !d.done) {
+      seenDraw = d.id;
+      if (fx.hidden || fx.dataset.id !== d.id) { fx.dataset.id = d.id; fx.className = ''; fx.innerHTML = '<div class="env">✉️</div><div class="t">Estrazione in corso…</div>'; fx.hidden = false; }
+    } else if (d && d.done && seenDraw === d.id) {
+      seenDraw = null;
+      fx.className = d.mine ? 'win' : '';
+      fx.innerHTML = d.mine
+        ? `<div class="t">HAI VINTO!</div><div class="num">${d.n}</div><div class="nm">${esc(d.name)}</div><div class="dim">Mostra questo schermo alla regia con il tuo codice.</div><button class="btn" id="fxClose">OK</button>`
+        : `<div class="dim">È stato estratto il numero</div><div class="num">${d.n}</div><div class="nm">${esc(d.name)}</div><div class="dim">${L.ticket ? 'Non è il tuo, continua a seguire!' : ''}</div><button class="btn" id="fxClose">OK</button>`;
+      fx.hidden = false;
+      if (d.mine && navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
+      clearTimeout(fxTimer); if (!d.mine) fxTimer = setTimeout(() => { fx.hidden = true; }, 8000);
+    } else if (!d) fx.hidden = true;
+  }
+  document.addEventListener('click', async (e) => {
+    if (e.target.id === 'fxClose') { $('#drawFx').hidden = true; return; }
+    if (e.target.id !== 'joinBtn' || joining) return;
+    joining = true; lotKey = ''; const name = ($('#nick') || {}).value || ''; renderLot();
+    for (let i = 0; i < 4; i++) {   // se il collegamento è affollato riprova da solo
+      try {
+        const r = await fetch('/api/lot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+        const d = await r.json();
+        if (d.vote) V = d.vote;
+        if (!d.ok && r.status !== 429) toast(d.error || 'Non riuscito');
+        if (d.ok || r.status !== 429) break;
+      } catch { /* riprova */ }
+      await new Promise((res) => setTimeout(res, 1500 + Math.random() * 2000));
+    }
+    joining = false; lotKey = ''; key = ''; render(); schedule(nextDelay());
+  });
+
   function render() {
+    renderLot();
     const v = V;
-    if (!v || !v.options.length) { $('#q').textContent = 'Nessuna votazione in corso'; $('#opts').innerHTML = ''; $('#send').hidden = true; msg('Tieni aperta questa pagina: si aggiorna da sola.'); return; }
+    const L = v && v.lot;
+    const lotShown = !!(L && (L.ticket || L.open));
+    // il televoto si vede solo se è aperto, oppure (a chi ha votato) quando arrivano i risultati
+    const voteShown = !!(v && v.options.length && (v.open || (v.revealed && v.myVote)));
+    $('#voteSec').hidden = !voteShown;
+    $('#idle').hidden = voteShown || lotShown;
+    $('#idleT').textContent = v ? 'In attesa…' : 'Collegamento…';
+    for (const el of document.querySelectorAll('.lot-sep')) el.hidden = !voteShown;
+    document.title = voteShown ? 'Vota' : lotShown ? (L.title || 'Estrazione') : 'LiveGFX';
+    if (!voteShown) { key = ''; return; }
     $('#q').textContent = v.question;
     const total = v.revealed ? v.options.reduce((a, o) => a + (o.count || 0), 0) : 0;
     const k = JSON.stringify([v.id, v.open, v.revealed, v.myVote, v.full, v.mode, sel, v.options]);
@@ -88,6 +197,12 @@
   let timer = null;
   function nextDelay() {
     if (!V) return 5000;
+    const L = V.lot;
+    if (L && L.draw && !L.draw.done) {   // estrazione in corso: chiedi di nuovo appena finisce l'animazione
+      const left = L.draw.at + L.draw.duration - (Date.now() + offset);
+      return Math.max(300, Math.min(1500, left + 200));
+    }
+    if (L && L.ticket && !L.ticket.won && !L.ticket.off) return 2500;     // ha un numero: deve accorgersi delle estrazioni
     if (V.mode === 'phone' && V.open && !V.myVote && !V.full) return 3000;   // può votare: deve accorgersi se chiude
     if (V.myVote && !V.revealed) return 12000;                               // ha votato: aspetta i risultati
     if (V.revealed || V.mode === 'hands') return 15000;
@@ -97,11 +212,16 @@
   async function poll() {
     try {
       const r = await fetch('/api/vote', { cache: 'no-cache' });
+      const sn = Number(r.headers.get('X-Server-Now')); if (sn) offset = sn - Date.now();
       const v = await r.json();
       if (!V || V.id !== v.id) sel = null;
       V = v; render();
       schedule(nextDelay());
-    } catch { msg('Connessione persa, riprovo…', 'err'); key = ''; schedule(5000); }
+    } catch {
+      msg('Connessione persa, riprovo…', 'err'); key = '';
+      if ($('#voteSec').hidden) { $('#idle').hidden = false; $('#idleT').textContent = 'Connessione persa, riprovo…'; }
+      schedule(5000);
+    }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else poll(); });
 

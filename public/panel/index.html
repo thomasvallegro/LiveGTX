@@ -45,6 +45,7 @@
     <button data-tab="vt">🗳<span>Televoto</span><i class="onair-dot" data-dot="vote"></i></button>
     <button data-tab="qz">❓<span>Quiz</span><i class="onair-dot" data-dot="quiz"></i></button>
     <button data-tab="jd">⚖️<span>Giudici</span><i class="onair-dot" data-dot="judges"></i></button>
+    <button data-tab="lot">🎟️<span>Lotteria</span><i class="onair-dot" data-dot="lottery"></i></button>
     <button data-tab="ss">💾<span>Sessione</span></button>
     <button data-tab="wh">🎡<span>Ruota</span><i class="onair-dot" data-dot="wheel"></i></button>
     <button data-tab="st">💬<span>Sottotitoli</span><i class="onair-dot" data-dot="subtitles"></i></button>
@@ -292,6 +293,40 @@
       <div class="card">
         <h3 style="margin-top:0">Ultimi giudizi</h3>
         <div id="jdHist" class="list"></div>
+      </div>
+    </div>
+
+    <!-- LOTTERIA -->
+    <div class="tab" data-panel="lot" hidden>
+      <div class="onair-row"><h2>Lotteria</h2><button class="btn onair" data-toggle="lottery" data-on="lot.show" data-off="lot.hide"></button></div>
+      <div class="card">
+        <div class="lt-stats"><div><b class="num" id="ltCount">0</b><span>iscritti</span></div><div><b class="num" id="ltPlay">0</b><span>in gioco</span></div><div><b class="num" id="ltDrawn">0</b><span>estratti</span></div></div>
+        <div class="row-btns">
+          <button class="btn big" id="ltOpen" data-a="lot.open">🟢 Apri le iscrizioni</button>
+          <button class="btn big" id="ltClose" data-a="lot.close">🔴 Chiudi le iscrizioni</button>
+        </div>
+        <div class="sub" id="ltUrl" style="color:var(--dim);font-size:13px;margin-top:8px"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Estrazione</h3>
+        <div class="grid2">
+          <label>Animazione<select data-cfg="lot.config:mode"><option value="envelope">✉️ Busta (qualsiasi numero di biglietti)</option><option value="wheel">🎡 Ruota (fino a 40 biglietti in gioco)</option></select></label>
+          <label>&nbsp;<button class="btn primary big" type="button" id="ltDraw" style="width:100%">🎲 ESTRAI</button></label>
+        </div>
+        <div id="ltWin"></div>
+      </div>
+      <details class="card admin-only">
+        <summary>Impostazioni</summary>
+        <div class="grid2">
+          <label>Titolo in onda<input data-cfg="lot.config:title" maxlength="40"></label>
+          <label>Il vincitore entra in classifica<select data-cfg="lot.config:toLeaderboard"><option value="true">Sì (con nickname e numero)</option><option value="false">No</option></select></label>
+        </div>
+        <div class="row-btns"><button class="btn sm danger" data-a="lot.reset" data-confirm="Cancellare TUTTI i biglietti e le estrazioni? La numerazione ripartirà da 1.">Azzera biglietti</button></div>
+      </details>
+      <div class="card">
+        <h3 style="margin-top:0">Biglietti</h3>
+        <input id="ltSearch" placeholder="Cerca numero, nickname o codice" style="margin-bottom:8px">
+        <div id="ltList" class="list"></div>
       </div>
     </div>
 
@@ -690,5 +725,6 @@
 <script src="/vendor/qrcode.js"></script>
 <script src="panel.js"></script>
 <script src="panel-judges.js"></script>
+<script src="panel-lottery.js"></script>
 </body>
 </html>
