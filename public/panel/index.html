@@ -575,19 +575,47 @@
       <div class="bg-prev"><iframe id="bgPrev" title="Anteprima sfondo" loading="lazy"></iframe></div>
       <div class="card admin-only">
         <div class="bg-styles" id="bgStyles">
+          <div class="bg-group">Morbidi</div>
           <button class="btn" data-a="bg.set" data-style="fluid">Fluido</button>
           <button class="btn" data-a="bg.set" data-style="scroll">Scorrimento</button>
+          <button class="btn" data-a="bg.set" data-style="gradient">Sfumatura</button>
           <button class="btn" data-a="bg.set" data-style="aurora">Aurora</button>
           <button class="btn" data-a="bg.set" data-style="waves">Onde</button>
           <button class="btn" data-a="bg.set" data-style="bokeh">Bokeh</button>
-          <button class="btn" data-a="bg.set" data-style="grid">Griglia retrò</button>
-          <button class="btn" data-a="bg.set" data-style="warp">Iperspazio</button>
-          <button class="btn" data-a="bg.set" data-style="hex">Esagoni</button>
-          <button class="btn" data-a="bg.set" data-style="rays">Raggi</button>
           <button class="btn" data-a="bg.set" data-style="plasma">Plasma</button>
-          <button class="btn" data-a="bg.set" data-style="tunnel">Tunnel</button>
-          <button class="btn" data-a="bg.set" data-style="stage">Luci da palco</button>
+          <button class="btn" data-a="bg.set" data-style="lava">Lava</button>
+          <button class="btn" data-a="bg.set" data-style="smoke">Fumo</button>
+          <button class="btn" data-a="bg.set" data-style="clouds">Nuvole</button>
+          <div class="bg-group">Geometrici</div>
+          <button class="btn" data-a="bg.set" data-style="stripes">Strisce</button>
+          <button class="btn" data-a="bg.set" data-style="checker">Scacchiera</button>
+          <button class="btn" data-a="bg.set" data-style="dots">Retino</button>
+          <button class="btn" data-a="bg.set" data-style="circles">Cerchi</button>
+          <button class="btn" data-a="bg.set" data-style="argyle">Rombi</button>
+          <button class="btn" data-a="bg.set" data-style="hex">Esagoni</button>
+          <button class="btn" data-a="bg.set" data-style="crystal">Cristalli</button>
+          <button class="btn" data-a="bg.set" data-style="spiral">Spirale</button>
+          <button class="btn" data-a="bg.set" data-style="kaleido">Caleidoscopio</button>
+          <button class="btn" data-a="bg.set" data-style="pixels">Pixel</button>
           <button class="btn" data-a="bg.set" data-style="topo">Topografico</button>
+          <div class="bg-group">Spazio e natura</div>
+          <button class="btn" data-a="bg.set" data-style="warp">Iperspazio</button>
+          <button class="btn" data-a="bg.set" data-style="galaxy">Galassia</button>
+          <button class="btn" data-a="bg.set" data-style="snow">Neve</button>
+          <button class="btn" data-a="bg.set" data-style="fire">Fuoco</button>
+          <button class="btn" data-a="bg.set" data-style="caustics">Acqua</button>
+          <button class="btn" data-a="bg.set" data-style="ripple">Gocce</button>
+          <div class="bg-group">Spettacolo</div>
+          <button class="btn" data-a="bg.set" data-style="rays">Raggi</button>
+          <button class="btn" data-a="bg.set" data-style="stage">Luci da palco</button>
+          <button class="btn" data-a="bg.set" data-style="grid">Griglia retrò</button>
+          <button class="btn" data-a="bg.set" data-style="tunnel">Tunnel</button>
+          <button class="btn" data-a="bg.set" data-style="neon">Linee neon</button>
+          <button class="btn" data-a="bg.set" data-style="equalizer">Equalizzatore</button>
+          <button class="btn" data-a="bg.set" data-style="confetti">Coriandoli</button>
+          <button class="btn" data-a="bg.set" data-style="matrix">Pioggia digitale</button>
+          <button class="btn" data-a="bg.set" data-style="glitch">Glitch</button>
+          <button class="btn" data-a="bg.set" data-style="plexus">Costellazione</button>
         </div>
         <div class="label-like">Colori (da 2 a 5)<span class="hint" id="bgColorHint"></span></div>
         <div class="bg-colors" id="bgColors"></div>
@@ -598,7 +626,7 @@
           <label>Luminosità <output></output><input type="range" min="0.2" max="1.5" step="0.01" data-cfg="bg.set:brightness"></label>
           <label>Grana <output></output><input type="range" min="0" max="1" step="0.01" data-cfg="bg.set:grain"></label>
         </div>
-        <div class="sub" style="color:var(--dim);font-size:13px">Intensità: quanto si mescolano i colori (Fluido), quanto sono fitte le bande (Scorrimento), quanto brilla l'aurora, quanto sono alte le onde, quanto sono grandi i cerchi (Bokeh), quanto è fitta la griglia, quanto sono veloci e lunghe le scie (Iperspazio), quanto sono grandi le celle (Esagoni), quanti raggi, quanto è fitto il plasma, quanto gira il tunnel, quanto sono larghi i fasci (Luci da palco), quanto sono fitte le curve (Topografico). La grana leggera evita le "scalette" nei gradienti in streaming.</div>
+        <div class="sub" style="color:var(--dim);font-size:13px">Intensità: quanto si mescolano i colori (Fluido), quanto sono fitte le bande (Scorrimento), quanto brilla l'aurora, quanto sono alte le onde, quanto sono grandi i cerchi (Bokeh), quanto è fitta la griglia, quanto sono veloci e lunghe le scie (Iperspazio), quanto sono grandi le celle (Esagoni), quanti raggi, quanto è fitto il plasma, quanto gira il tunnel, quanto sono larghi i fasci (Luci da palco), quanto sono fitte le curve (Topografico); quanto sono fitte le strisce (Strisce); quanto sono piccole le caselle (Scacchiera); quanto sono grandi i pois (Retino); quanto sono fitti gli anelli (Cerchi); quanto sono fitte le onde (Gocce); quanto sono grandi le bolle (Lava); quanto sono piccole le nuvole (Nuvole); quanto si attorciglia il fumo (Fumo); quanti bracci (Galassia); quanto cade veloce (Neve); quante colonne (Pioggia digitale); quanto è alta la fiamma (Fuoco); quanto sono fitti i riflessi (Acqua); quanti spicchi (Caleidoscopio); quanto sono piccole le celle (Cristalli); quante barre (Equalizzatore); quanto sono piccoli i rombi (Rombi); quanto ondeggia (Sfumatura); quanti bracci (Spirale); quanto cadono veloci (Coriandoli); quanto ondeggiano i fili (Linee neon); quanto spesso salta (Glitch); quanto sono piccoli i pixel (Pixel); a che distanza si collegano i punti (Costellazione). La grana leggera evita le "scalette" nei gradienti in streaming.</div>
       </div>
       <form class="card admin-only" id="bgPresetForm">
         <h3 style="margin-top:0">Preset</h3>

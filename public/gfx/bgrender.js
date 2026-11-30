@@ -4,7 +4,9 @@
    I cambi di colore e dei cursori sono morbidi; il cambio di stile fa una dissolvenza. */
 (function () {
   'use strict';
-  const STYLE_ID = { fluid: 0, scroll: 1, aurora: 2, waves: 3, bokeh: 4, grid: 5, warp: 6, hex: 7, rays: 8, plasma: 9, tunnel: 10, stage: 11, topo: 12 };
+  const STYLE_ID = { fluid: 0, scroll: 1, aurora: 2, waves: 3, bokeh: 4, grid: 5, warp: 6, hex: 7, rays: 8, plasma: 9, tunnel: 10, stage: 11, topo: 12,
+    stripes: 13, checker: 14, dots: 15, circles: 16, ripple: 17, lava: 18, clouds: 19, smoke: 20, galaxy: 21, snow: 22, matrix: 23, fire: 24,
+    caustics: 25, kaleido: 26, crystal: 27, equalizer: 28, argyle: 29, gradient: 30, spiral: 31, confetti: 32, neon: 33, glitch: 34, pixels: 35, plexus: 36 };
 
   const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }';
   const FRAG = `
@@ -18,6 +20,7 @@ float noise(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
+vec2 hash2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
 
 // colore lungo la tavolozza (t da 0 a 1, dal primo all'ultimo colore)
@@ -187,12 +190,219 @@ void main(){
       col += uC[i] * beam * (0.45 + 0.6 * haze);
       col += uC[i] * exp(-dot(v, v) * 300.0) * 0.8;       // la lampada
     }
-  } else {                      // TOPOGRAFICO: curve di livello che si spostano lente
+  } else if (uStyle == 12) {    // TOPOGRAFICO: curve di livello che si spostano lente
     float h = fbm(p * (1.3 + 1.8 * uInt) + vec2(t * 0.05, t * 0.03)) + 0.12 * sin(t * 0.25);
     float f = fract(h * 16.0);
     float d = min(f, 1.0 - f);
     float line = smoothstep(0.07, 0.0, d);
     col = pal(0.0) * 0.55 + pal(clamp(h * 1.5 - 0.2, 0.0, 1.0)) * (0.12 + line * 0.85);
+  } else if (uStyle == 13) {    // STRISCE: bande diagonali che scorrono
+    float x = (p.x + p.y * 0.6) * (3.0 + 14.0 * uInt) + t * 0.6;
+    float idx = floor(x), f = fract(x);
+    vec3 c = pal(mod(idx, uN) / max(uN - 1.0, 1.0));
+    col = mix(c * 0.72, c, smoothstep(0.0, 0.04, f) * smoothstep(1.0, 0.96, f));
+  } else if (uStyle == 14) {    // SCACCHIERA: scacchi che ondeggiano
+    vec2 q = p * (4.0 + 6.0 * uInt);
+    q += 0.35 * vec2(sin(q.y * 0.8 + t), cos(q.x * 0.8 + t * 0.9));
+    float c = mod(floor(q.x) + floor(q.y), 2.0);
+    col = mix(pal(0.15 + 0.2 * sin(t * 0.3 + q.y * 0.2)), pal(0.85), c);
+  } else if (uStyle == 15) {    // RETINO: pois che crescono a onde
+    vec2 q = p * 22.0;
+    vec2 cid = floor(q), f = fract(q) - 0.5;
+    float w = 0.5 + 0.5 * sin(length(cid) * 0.35 - t * 2.0);
+    float r = 0.08 + 0.38 * w * (0.4 + 0.6 * uInt);
+    col = mix(pal(0.0), pal(0.3 + 0.7 * w), smoothstep(r, r - 0.06, length(f)));
+  } else if (uStyle == 16) {    // CERCHI: anelli concentrici che si allargano
+    float r = length(p);
+    float x = r * (6.0 + 14.0 * uInt) - t * 1.2;
+    float band = 0.5 + 0.5 * sin(x * 6.28318);
+    col = mix(pal(0.0), pal(0.35 + 0.65 * fract(floor(x) * 0.37)), smoothstep(0.35, 0.65, band));
+    col *= 1.0 - 0.3 * r;
+  } else if (uStyle == 17) {    // GOCCE: onde che si incrociano come in uno stagno
+    float v = 0.0;
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k);
+      vec2 c = 0.35 * vec2(sin(t * 0.3 + fk * 2.1) * asp, cos(t * 0.27 + fk * 1.3));
+      v += sin(length(p - c) * (20.0 + 25.0 * uInt) - t * 3.0);
+    }
+    col = pal(0.5 + 0.5 * v / 3.0);
+  } else if (uStyle == 18) {    // LAVA: bolle morbide che si uniscono, come una lampada lava
+    float f = 0.0;
+    for (int k = 0; k < 7; k++) {
+      float fk = float(k);
+      vec2 c = vec2(sin(t * (0.2 + 0.05 * fk) + fk * 1.7) * asp * 0.38, sin(t * (0.15 + 0.04 * fk) + fk * 2.9) * 0.42);
+      float r = 0.07 + 0.05 * hash1(fk) * (1.0 + uInt);
+      vec2 dd = p - c;
+      f += r * r / (dot(dd, dd) + 0.0001);
+    }
+    float m = smoothstep(0.9, 1.1, f);
+    col = mix(pal(0.0) * (0.7 + 0.3 * uv.y), pal(clamp(f * 0.25, 0.3, 1.0)), m);
+    col += pal(1.0) * smoothstep(0.5, 1.0, f) * (1.0 - m) * 0.3;
+  } else if (uStyle == 19) {    // NUVOLE: nuvole che passano nel cielo
+    vec2 q = p * (1.5 + 2.0 * uInt) + vec2(t * 0.08, 0.0);
+    float c = fbm(q + fbm(q * 0.5 + t * 0.03));
+    col = mix(pal(0.0), pal(0.4), uv.y);
+    col = mix(col, pal(1.0), smoothstep(0.42, 0.85, c));
+  } else if (uStyle == 20) {    // FUMO: volute che si avvolgono su se stesse
+    vec2 q = p * 1.6;
+    vec2 a2 = vec2(fbm(q + t * 0.05), fbm(q + vec2(5.2, 1.3) - t * 0.04));
+    vec2 b2 = vec2(fbm(q + 3.0 * a2 + vec2(1.7, 9.2) + t * 0.07), fbm(q + 3.0 * a2 + vec2(8.3, 2.8)));
+    float f = fbm(q + (2.0 + 2.0 * uInt) * b2);
+    col = pal(clamp(f * f * 1.8, 0.0, 1.0)) * (0.6 + 0.6 * f);
+  } else if (uStyle == 21) {    // GALASSIA: bracci a spirale e stelle che brillano
+    float r = length(p), a = atan(p.y, p.x);
+    float arms = 2.0 + floor(3.0 * uInt + 0.5);
+    float sp = sin(a * arms - log(r + 0.001) * 4.0 + t * 0.6);
+    float arm = smoothstep(0.2, 1.0, sp) * exp(-r * 2.2) * (0.7 + 0.5 * fbm(p * 6.0 + t * 0.05));
+    vec2 sc = floor(gl_FragCoord.xy / 2.0);
+    float stars = step(0.985, hash(sc)) * (0.5 + 0.5 * sin(t * 3.0 + hash(sc + 3.0) * 20.0));
+    col = pal(0.0) * 0.5 + pal(0.4 + 0.5 * arm) * arm * 1.5 + pal(1.0) * exp(-r * r * 40.0) + vec3(stars) * 0.8;
+  } else if (uStyle == 22) {    // NEVE: fiocchi che scendono su tre piani
+    col = mix(pal(0.0), pal(0.35) * 0.7, uv.y);
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k);
+      vec2 q = p * (10.0 + fk * 8.0);
+      q.y += t * (0.6 + fk * 0.3) * (0.5 + uInt);
+      q.x += sin(t * 0.5 + q.y * 0.3) * 0.4;
+      vec2 id = floor(q), f = fract(q) - 0.5;
+      float h = hash(id + fk * 13.0);
+      vec2 o = (vec2(hash(id + 3.1), hash(id + 7.7)) - 0.5) * 0.6;
+      float s2 = smoothstep(0.15 - fk * 0.03, 0.02, length(f - o)) * step(0.4, h);
+      col += pal(0.7 + 0.3 * h) * s2 * (0.9 - fk * 0.2);
+    }
+  } else if (uStyle == 23) {    // PIOGGIA DIGITALE: colonne di simboli che cadono
+    vec2 q = p * (30.0 + 40.0 * uInt);
+    float cx = floor(q.x);
+    float spd = 0.5 + hash1(cx) * 1.5;
+    float y = q.y + t * spd * 6.0;
+    float cy = floor(y), fy = fract(y);
+    float tr = 1.0 - fract((y + hash1(cx) * 100.0) / (15.0 + 10.0 * hash1(cx + 1.0)));
+    float glyph = step(0.45, hash(vec2(cx, cy + floor(t * 4.0 * hash1(cx + 2.0)))))
+                * smoothstep(0.5, 0.35, abs(fract(q.x) - 0.5)) * smoothstep(0.5, 0.3, abs(fy - 0.5));
+    col = pal(0.0) * 0.4 + pal(0.6) * glyph * tr * tr + pal(1.0) * glyph * smoothstep(0.93, 1.0, tr);
+  } else if (uStyle == 24) {    // FUOCO: fiamme che salgono dal basso
+    vec2 q = vec2(p.x * 3.0, p.y * 2.0 - t * 1.5);
+    float n = fbm(q + fbm(q * 1.5 + t * 0.3));
+    float h = 0.5 - p.y;
+    float f = smoothstep(0.15, 0.9, n * (h * 1.4 + 0.1) * (0.8 + 0.6 * uInt));
+    col = pal(f) * smoothstep(0.0, 0.25, f) + pal(0.0) * 0.25 * (1.0 - f);
+  } else if (uStyle == 25) {    // ACQUA: riflessi di luce come sul fondo di una piscina
+    vec2 pp = mod(p * (1.0 + uInt) * 6.28318, 6.28318) - 250.0;
+    vec2 ii = pp;
+    float cc = 1.0;
+    for (int n = 0; n < 4; n++) {
+      float tt = t * 0.5 * (1.0 - (3.5 / float(n + 1)));
+      ii = pp + vec2(cos(tt - ii.x) + sin(tt + ii.y), sin(tt - ii.y) + cos(tt + ii.x));
+      cc += 1.0 / length(vec2(pp.x / (sin(ii.x + tt) / 0.005), pp.y / (cos(ii.y + tt) / 0.005)));
+    }
+    cc /= 4.0;
+    cc = 1.17 - pow(cc, 1.4);
+    float v = clamp(pow(abs(cc), 8.0), 0.0, 1.0);
+    col = mix(pal(0.0), pal(0.5), uv.y * 0.5 + 0.3) + pal(1.0) * v;
+  } else if (uStyle == 26) {    // CALEIDOSCOPIO: disegni a specchio che ruotano
+    float r = length(p), a = atan(p.y, p.x) + t * 0.08;
+    float sa = 6.28318 / (6.0 + 2.0 * floor(3.0 * uInt + 0.5));
+    a = abs(mod(a, sa) - sa * 0.5);
+    vec2 q = r * vec2(cos(a), sin(a)) + vec2(t * 0.1, 0.0);
+    float v = fbm(q * 3.0 + vec2(0.0, t * 0.1));
+    float v2 = sin(q.x * 10.0 + t) * cos(q.y * 10.0 - t * 0.7);
+    col = pal(0.5 + 0.5 * sin(v * 6.0 + v2 + r * 3.0 - t * 0.5));
+  } else if (uStyle == 27) {    // CRISTALLI: celle irregolari con i bordi luminosi
+    vec2 q = p * (4.0 + 8.0 * uInt);
+    vec2 ip = floor(q), fp = fract(q);
+    float d1 = 8.0, d2 = 8.0;
+    vec2 bid = vec2(0.0);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = 0.5 + 0.45 * sin(t * 0.6 + 6.2831 * hash2(ip + g));
+      vec2 r = g + o - fp;
+      float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; bid = ip + g; } else if (d < d2) { d2 = d; }
+    }
+    float edge = sqrt(d2) - sqrt(d1);
+    col = pal(hash(bid)) * (0.55 + 0.45 * (1.0 - sqrt(d1)));
+    col = mix(pal(1.0) * 1.1, col, smoothstep(0.0, 0.06, edge));
+  } else if (uStyle == 28) {    // EQUALIZZATORE: barre che saltano a tempo
+    float bars = 16.0 + 32.0 * uInt;
+    float bx = floor(uv.x * bars), fx = fract(uv.x * bars);
+    float h = 0.12 + 0.75 * abs(sin(t * (1.0 + hash1(bx) * 2.0) + hash1(bx + 5.0) * 6.28)) * (0.5 + 0.5 * noise(vec2(bx * 0.3, t * 1.5)));
+    float lit = step(uv.y, h) * smoothstep(0.0, 0.12, fx) * smoothstep(1.0, 0.88, fx);
+    float seg = smoothstep(0.0, 0.2, fract(uv.y * 30.0)) * smoothstep(1.0, 0.8, fract(uv.y * 30.0));
+    col = pal(0.0) * 0.4 + pal(0.3 + 0.7 * uv.y) * lit * seg + pal(1.0) * lit * seg * smoothstep(h - 0.04, h, uv.y) * 0.5;
+  } else if (uStyle == 29) {    // ROMBI: motivo a rombi che scivola
+    vec2 q = p * (3.0 + 5.0 * uInt);
+    vec2 d = vec2(q.x + q.y, q.y - q.x) * 0.7071 + vec2(t * 0.15, t * 0.1);
+    vec2 cell = floor(d), f = fract(d);
+    col = pal(mod(cell.x + 2.0 * cell.y, uN) / max(uN - 1.0, 1.0));
+    col *= 0.8 + 0.2 * smoothstep(0.0, 0.08, min(min(f.x, f.y), min(1.0 - f.x, 1.0 - f.y)));
+  } else if (uStyle == 30) {    // SFUMATURA: gradiente calmo che respira
+    float g = uv.y + (0.04 + 0.2 * uInt) * (sin(uv.x * 3.0 + t * 0.4) + 0.5 * sin(uv.x * 7.0 - t * 0.3));
+    col = pal(clamp(g, 0.0, 1.0));
+  } else if (uStyle == 31) {    // SPIRALE: spirale ipnotica
+    float r = length(p), a = atan(p.y, p.x) / 6.28318;
+    float arms = 1.0 + floor(4.0 * uInt + 0.5);
+    float x = a * arms + r * 3.0 - t * 0.4;
+    col = mix(pal(0.0), pal(0.4 + 0.6 * mod(floor(x), arms) / max(arms - 1.0, 1.0)), smoothstep(0.45, 0.55, fract(x)));   // colore per braccio: nessuna cucitura
+    col *= 1.0 - 0.25 * r;
+  } else if (uStyle == 32) {    // CORIANDOLI: pezzetti di carta che cadono girando
+    col = mix(pal(0.0), pal(0.0) * 1.6, uv.y);
+    for (int k = 0; k < 2; k++) {
+      float fk = float(k);
+      vec2 q = p * (9.0 + fk * 6.0);
+      q.y += t * (1.0 + fk * 0.5) * (0.4 + uInt);
+      vec2 id = floor(q), f = fract(q) - 0.5;
+      float h = hash(id + fk * 7.0);
+      if (h > 0.5) {
+        float an = t * 2.0 * (h - 0.5) * 4.0 + h * 6.28;
+        vec2 rf = mat2(cos(an), -sin(an), sin(an), cos(an)) * f;
+        vec2 sz = vec2(0.18, 0.08) * (0.7 + 0.6 * hash(id + 1.0));
+        sz.x *= 0.25 + 0.75 * abs(sin(t * 3.0 + h * 20.0));
+        float m = smoothstep(1.0, 0.85, max(abs(rf.x) / sz.x, abs(rf.y) / sz.y));
+        col = mix(col, pal(0.25 + 0.75 * hash(id + 3.0)), m);
+      }
+    }
+  } else if (uStyle == 33) {    // LINEE NEON: fili di luce che ondeggiano
+    col = uC[0] * 0.5;
+    for (int i = 1; i < 5; i++) {
+      if (float(i) >= uN) break;
+      float fi = float(i);
+      float y = 0.25 * sin(p.x * (1.5 + fi * 0.6) + t * (0.6 + 0.15 * fi) + fi * 2.0) * (0.5 + uInt) + (fi - 2.5) * 0.08;
+      col += uC[i] * (0.012 / (abs(p.y - y) + 0.004)) * 0.5;
+    }
+  } else if (uStyle == 34) {    // GLITCH: righe che saltano, colori sfasati, righe da vecchio televisore
+    float blk = floor(uv.y * 24.0), tt = floor(t * 6.0);
+    float sh = (hash(vec2(blk, tt)) - 0.5) * step(0.75 - 0.3 * uInt, hash(vec2(blk * 1.3, tt + 1.0))) * 0.15;
+    vec2 q = vec2(uv.x + sh, uv.y);
+    float g = 0.5 + 0.5 * sin(q.x * 4.0 + t * 0.6 + fbm(q * 3.0) * 2.0);
+    col = vec3(pal(g + sh * 0.6).r, pal(g).g, pal(g - sh * 0.6).b);
+    col *= 0.85 + 0.15 * sin(gl_FragCoord.y * 3.14159);
+    if (hash(floor(q * vec2(30.0, 20.0)) + tt) > 0.985) col = pal(1.0);
+  } else if (uStyle == 35) {    // PIXEL: mosaico in stile videogioco
+    float cs = 12.0 + 28.0 * uInt;
+    vec2 q = floor(p * cs) / cs;
+    float v = fbm(q * 2.0 + vec2(t * 0.1, t * 0.07));
+    float k = floor(clamp((v - 0.25) * 2.0, 0.0, 0.999) * uN) / max(uN - 1.0, 1.0);
+    col = pal(k);
+    vec2 f = fract(p * cs);
+    col *= 0.85 + 0.15 * step(0.08, min(f.x, f.y));
+  } else {                      // COSTELLAZIONE: punti che si muovono e si collegano quando sono vicini
+    col = mix(pal(0.0), pal(0.0) * 1.5, uv.y);
+    float lines = 0.0, dots = 0.0;
+    for (int i = 0; i < 12; i++) {
+      float fi = float(i);
+      vec2 a = vec2(sin(t * 0.2 * (0.5 + hash1(fi)) + hash1(fi + 1.0) * 6.28) * asp * 0.48, cos(t * 0.17 * (0.5 + hash1(fi + 2.0)) + hash1(fi + 3.0) * 6.28) * 0.48);
+      dots += smoothstep(0.018, 0.006, length(p - a));
+      for (int j = 0; j < 12; j++) {
+        if (j <= i) continue;
+        float fj = float(j);
+        vec2 b = vec2(sin(t * 0.2 * (0.5 + hash1(fj)) + hash1(fj + 1.0) * 6.28) * asp * 0.48, cos(t * 0.17 * (0.5 + hash1(fj + 2.0)) + hash1(fj + 3.0) * 6.28) * 0.48);
+        vec2 pa = p - a, ba = b - a;
+        float hh = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+        float d = length(pa - ba * hh);
+        lines += smoothstep(0.0045, 0.0, d) * smoothstep(0.35 + 0.35 * uInt, 0.1, length(ba));
+      }
+    }
+    col += pal(0.6) * clamp(lines, 0.0, 1.0) * 0.8 + pal(1.0) * clamp(dots, 0.0, 1.0);
   }
 
   col *= uBri;

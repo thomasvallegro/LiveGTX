@@ -534,7 +534,8 @@
 
   // ---------- Sfondi ----------
   const STYLE_NAMES = { fluid: 'Fluido', scroll: 'Scorrimento', aurora: 'Aurora', waves: 'Onde', bokeh: 'Bokeh',
-    grid: 'Griglia retrò', warp: 'Iperspazio', hex: 'Esagoni', rays: 'Raggi', plasma: 'Plasma', tunnel: 'Tunnel', stage: 'Luci da palco', topo: 'Topografico' };
+    grid: 'Griglia retrò', warp: 'Iperspazio', hex: 'Esagoni', rays: 'Raggi', plasma: 'Plasma', tunnel: 'Tunnel', stage: 'Luci da palco', topo: 'Topografico',
+    stripes: 'Strisce', checker: 'Scacchiera', dots: 'Retino', circles: 'Cerchi', ripple: 'Gocce', lava: 'Lava', clouds: 'Nuvole', smoke: 'Fumo', galaxy: 'Galassia', snow: 'Neve', matrix: 'Pioggia digitale', fire: 'Fuoco', caustics: 'Acqua', kaleido: 'Caleidoscopio', crystal: 'Cristalli', equalizer: 'Equalizzatore', argyle: 'Rombi', gradient: 'Sfumatura', spiral: 'Spirale', confetti: 'Coriandoli', neon: 'Linee neon', glitch: 'Glitch', pixels: 'Pixel', plexus: 'Costellazione' };
   const COLOR_HINT = {
     fluid: 'ogni colore è una macchia', scroll: 'dal primo all\'ultimo, avanti e indietro',
     aurora: 'il primo è il cielo, gli altri le bande di luce', waves: 'il primo è il fondo, gli altri le onde dal fondo in avanti',
@@ -547,6 +548,30 @@
     tunnel: 'ogni anello prende un colore; il primo è anche il fondo lontano',
     stage: 'il primo è il buio della sala, gli altri i fasci di luce',
     topo: 'il primo è il fondo, gli altri le curve di livello dal basso in alto',
+    stripes: 'i colori si alternano a bande, dal primo all\'ultimo',
+    checker: 'i primi colori sono una casella, l\'ultimo l\'altra',
+    dots: 'il primo è il fondo, gli altri i pois',
+    circles: 'il primo è il fondo, gli altri gli anelli',
+    ripple: 'dal primo all\'ultimo, dalle valli alle creste delle onde',
+    lava: 'il primo è il fondo, gli altri le bolle',
+    clouds: 'i primi fanno il cielo dal basso in alto, l\'ultimo le nuvole',
+    smoke: 'dal primo (zone vuote) all\'ultimo (fumo denso)',
+    galaxy: 'il primo è lo spazio, gli altri i bracci, l\'ultimo il nucleo',
+    snow: 'i primi fanno il cielo, gli ultimi i fiocchi',
+    matrix: 'il primo è il fondo, poi le colonne, l\'ultimo la punta che cade',
+    fire: 'dal primo (buio) all\'ultimo (fiamma più calda): es. nero, rosso, arancio, giallo',
+    caustics: 'i primi fanno l\'acqua, l\'ultimo i riflessi di luce',
+    kaleido: 'dal primo all\'ultimo, avanti e indietro',
+    crystal: 'ogni cella prende un colore; l\'ultimo è il bordo luminoso',
+    equalizer: 'il primo è il fondo, gli altri le barre dal basso in alto',
+    argyle: 'i rombi si alternano con tutti i colori',
+    gradient: 'dal primo (in basso) all\'ultimo (in alto)',
+    spiral: 'il primo è il fondo, gli altri i bracci',
+    confetti: 'il primo è il fondo, gli altri i coriandoli',
+    neon: 'il primo è il fondo, ogni altro colore è un filo di luce',
+    glitch: 'dal primo all\'ultimo; l\'ultimo sono anche i blocchi che lampeggiano',
+    pixels: 'dal primo all\'ultimo, a blocchi',
+    plexus: 'il primo è il fondo, poi le linee, l\'ultimo i punti',
   };
   function renderBg() {
     const B = S.background;

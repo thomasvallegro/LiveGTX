@@ -296,3 +296,5 @@ label output { color: var(--text); margin-left: 6px; }
 .lt-n { font: 700 54px 'Chakra Petch', sans-serif; color: var(--green); min-width: 70px; text-align: center; }
 .lt-nm { font: 700 22px 'Chakra Petch', sans-serif; text-transform: uppercase; }
 .lt-off { opacity: .45; }
+
+.bg-group { grid-column: 1 / -1; width: 100%; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 8px 0 2px; }
