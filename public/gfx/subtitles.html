@@ -34,6 +34,10 @@
   .p.attiva { color: var(--subs-hl); }
   .p.pop { animation: pop .22s cubic-bezier(.2, 1.6, .4, 1) both; }
   @keyframes pop { 0% { transform: scale(.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .p.soft { animation: soft .18s ease-out both; }
+  @keyframes soft { 0% { transform: translateY(.12em); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  /* allineamento a sinistra: il blocco ha una larghezza fissa e le parole nuove si aggiungono a destra, senza spostare le altre */
+  body.al-left #blocco { justify-content: flex-start; width: 100%; max-width: 1600px; }
   #hidden-all { transition: opacity .3s; }
   body.off #hidden-all { opacity: 0; }
 </style>
@@ -44,8 +48,8 @@
 <script>
 const blocco = document.getElementById('blocco');
 const HL = { yellow: 'var(--yellow)', green: 'var(--green)', cyan: 'var(--cyan)', magenta: 'var(--magenta)', white: '#fff', accent: 'var(--accent)' };
-let PAROLE = 4, NASCONDI_MS = 3000;
-let fraseAttuale = null, inizioBlocco = -1, span = [], timer = null;
+let PAROLE = 4, NASCONDI_MS = 3000, ANIM = 'soft', STABILE = true;
+let fraseAttuale = null, inizioBlocco = -1, span = [], timer = null, mostrate = [];
 
 function mostra() {
   blocco.classList.remove('nascosto');
@@ -55,18 +59,28 @@ function mostra() {
 function svuota() {
   clearTimeout(timer);
   blocco.classList.add('nascosto');
-  fraseAttuale = null; inizioBlocco = -1;
+  fraseAttuale = null; inizioBlocco = -1; mostrate = [];
   setTimeout(() => { if (blocco.classList.contains('nascosto') && fraseAttuale === null) { blocco.textContent = ''; span = []; } }, 400);
 }
 
 // Le parole arrivano man mano e si mostrano a blocchi di PAROLE; l'ultima arrivata è evidenziata.
 // Se il riconoscimento corregge una parola già a schermo, viene sostituita senza animazione.
+// Modalità stabile: l'ultima parola di un risultato parziale cambia spesso, quindi si aspetta
+// che sia confermata; e dentro la stessa frase le parole a schermo non spariscono e non si torna indietro di blocco.
 function disegna(ev) {
-  const parole = ev.parole;
+  let parole = ev.parole;
   if (!parole || !parole.length) return;
+  const stessa = ev.id === fraseAttuale;
+  if (STABILE) {
+    if (!ev.finale) parole = parole.slice(0, -1);                     // l'ultima parola parziale non è ancora sicura
+    if (stessa && parole.length < mostrate.length) parole = parole.concat(mostrate.slice(parole.length));   // niente parole che spariscono
+    if (!parole.length) return;
+  }
+  mostrate = parole.slice();
   const n = parole.length;
-  const inizio = Math.floor((n - 1) / PAROLE) * PAROLE;
-  if (ev.id !== fraseAttuale || inizio !== inizioBlocco) {
+  let inizio = Math.floor((n - 1) / PAROLE) * PAROLE;
+  if (STABILE && stessa && inizio < inizioBlocco) inizio = inizioBlocco;   // mai indietro di un blocco
+  if (!stessa || inizio !== inizioBlocco) {
     blocco.textContent = ''; span = [];
     fraseAttuale = ev.id; inizioBlocco = inizio;
   }
@@ -75,7 +89,7 @@ function disegna(ev) {
     if (span[i]) { if (span[i].textContent !== parola) span[i].textContent = parola; }
     else {
       const s = document.createElement('span');
-      s.className = 'p pop'; s.textContent = parola;
+      s.className = 'p' + (ANIM === 'none' ? '' : ' ' + ANIM); s.textContent = parola;
       blocco.appendChild(s); span.push(s);
     }
   });
@@ -93,7 +107,8 @@ let wasPaused = false;
 LiveGFX.onState((s) => {
   const S = s.subtitles;
   PAROLE = S.words; NASCONDI_MS = S.hideAfter * 1000;
-  document.body.className = S.position + (S.visible ? '' : ' off') + (document.body.classList.contains('preview-bg') ? ' preview-bg' : '');
+  ANIM = S.anim || 'soft'; STABILE = S.stable !== false;
+  document.body.className = S.position + (S.visible ? '' : ' off') + (S.align === 'left' ? ' al-left' : '') + (document.body.classList.contains('preview-bg') ? ' preview-bg' : '');
   document.documentElement.style.setProperty('--subs-size', S.size + 'px');
   document.documentElement.style.setProperty('--subs-hl', HL[S.highlight] || HL.accent);
   if (S.paused && !wasPaused) svuota();

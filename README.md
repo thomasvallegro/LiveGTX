@@ -207,6 +207,11 @@ Il salvataggio è automatico ogni 5 minuti (se qualcosa è cambiato), prima di u
 La grafica è già dentro l'overlay unico (o da sola: `/gfx/subtitles.html`). **Pausa** dal pannello o tasto P nel Terminale: sottotitoli fermi e niente trascrizione (utile durante video o musica). La trascrizione completa finisce in `sottotitoli/trascrizioni/`, pronta da far riassumere a un'IA. Le parole riconosciute male si correggono in `sottotitoli/correzioni.txt`.
 Opzioni: `./start.command --microfoni` (elenco), `--microfono 2` (sceglie il microfono), `--demo` (prova senza microfono).
 
+**Se i sottotitoli "ballano" durante la diretta**, nella scheda Sottotitoli:
+- *Parole stabili: Sì* (predefinito): l'ultima parola che il riconoscimento sta ancora indovinando non viene mostrata finché non è sicura; le parole a schermo non spariscono e il blocco non torna indietro.
+- *Comparsa delle parole: Morbida* (predefinita) al posto del rimbalzo, oppure *Nessuna animazione*.
+- *Allineamento: A sinistra*: le parole nuove si aggiungono a destra senza spostare quelle già scritte.
+
 ## 4. API per pulsanti fisici, Stream Deck, ESP32, giochi
 
 Ogni comando del pannello è anche una chiamata HTTP:

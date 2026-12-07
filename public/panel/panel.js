@@ -256,6 +256,7 @@
         'quiz.config:muted': String(S.quiz.muted), 'quiz.config:volume': S.quiz.volume,
         'subs.config:position': S.subtitles.position, 'subs.config:words': S.subtitles.words, 'subs.config:size': S.subtitles.size,
         'subs.config:hideAfter': S.subtitles.hideAfter, 'subs.config:highlight': S.subtitles.highlight,
+        'subs.config:anim': S.subtitles.anim || 'soft', 'subs.config:stable': String(S.subtitles.stable !== false), 'subs.config:align': S.subtitles.align || 'center',
         'clock.config:label': S.clock.label, 'clock.config:position': S.clock.position,
         'clock.config:seconds': String(S.clock.seconds), 'clock.config:date': String(S.clock.date),
         ...(type === 'bg.set' ? { [type + ':' + field]: S.background[field] } : {}),
