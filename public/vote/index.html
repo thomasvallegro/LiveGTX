@@ -126,7 +126,7 @@
     const d = L.draw, fx = $('#drawFx');
     if (d && !d.done) {
       seenDraw = d.id;
-      if (fx.hidden || fx.dataset.id !== d.id) { fx.dataset.id = d.id; fx.className = ''; fx.innerHTML = '<div class="env">✉️</div><div class="t">Estrazione in corso…</div>'; fx.hidden = false; }
+      if (fx.hidden || fx.dataset.id !== d.id) { fx.dataset.id = d.id; fx.className = ''; fx.innerHTML = '<div class="env">🎲</div><div class="t">Estrazione in corso…</div>'; fx.hidden = false; }
     } else if (d && d.done && seenDraw === d.id) {
       seenDraw = null;
       fx.className = d.mine ? 'win' : '';

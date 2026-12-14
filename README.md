@@ -177,13 +177,13 @@ I pesi si cambiano dal pannello. Contano i punti dei giudici della manche in cor
 
 ## Lotteria a numerino (🎟️)
 
-Chi inquadra il **QR del televoto** (anche da internet, con il collegamento online attivo) può prendere un numero, come al banco della macelleria: il primo riceve l'1, poi 2, 3… Un numero per telefono.
+Chi inquadra il **QR** — è nella scheda Lotteria ed è lo stesso del televoto; può anche andare in onda nella grafica dell'estrazione — (anche da internet, con il collegamento online attivo) può prendere un numero, come al banco della macelleria: il primo riceve l'1, poi 2, 3… Un numero per telefono.
 
 - **Nickname:** lo sceglie la persona; se lascia vuoto ne riceve uno automatico (es. "Volpe Furba").
 - **Codice di controllo:** ogni biglietto ha un codice di 4 caratteri, visibile sul telefono e in regia. Il vincitore mostra il telefono: se il codice coincide, il premio è suo.
-- **Estrazione:** con la **busta** (una lettera esce dalla busta con numero e nickname, qualsiasi numero di biglietti) o con la **ruota** (fino a 40 biglietti in gioco). Il numero è estratto dal Mac tra tutti i biglietti in gioco.
+- **Estrazione:** con il **popup del numero** (numero e nickname compaiono a schermo, qualsiasi numero di biglietti) o con la **ruota** (fino a 40 biglietti in gioco). Il numero è estratto dal Mac tra tutti i biglietti in gioco.
 - **Il vincitore** esce dalle estrazioni successive ed entra in classifica (con nickname e "Biglietto n. X"); si può disattivare nelle impostazioni. **Annulla** rimette in gioco l'ultimo estratto.
-- **Sul telefono:** durante l'estrazione compare l'animazione della busta; poi il numero estratto, e al vincitore "HAI VINTO!" con vibrazione. Il numero arriva ai telefoni solo a fine animazione.
+- **Sul telefono:** durante l'estrazione compare "Estrazione in corso…"; poi il numero estratto, e al vincitore "HAI VINTO!" con vibrazione. Il numero arriva ai telefoni solo a fine animazione.
 - **Doppioni:** chi apre la pagina in navigazione privata riceve un altro numero (come per il televoto). Dalla regia si può annullare un biglietto; dalla stessa rete si possono prendere al massimo 20 numeri al minuto.
 - La pagina del pubblico mostra solo ciò che è attivo (televoto aperto, iscrizioni, biglietto, estrazione); altrimenti una schermata d'attesa.
 

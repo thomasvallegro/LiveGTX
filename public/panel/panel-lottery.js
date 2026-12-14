@@ -1,8 +1,8 @@
-// Pannello: scheda Lotteria (biglietti numerati, estrazione con busta o ruota)
+// Pannello: scheda Lotteria (biglietti numerati, QR, estrazione con popup del numero o ruota)
 (function () {
   const L = window.LG;
   const { $, esc, send } = L;
-  let search = '';
+  let search = '', qrUrl = '';
 
   function setCfg(sel, value) {
     const el = document.querySelector(sel);
@@ -16,13 +16,21 @@
     setCfg('[data-cfg="lot.config:mode"]', T.mode);
     setCfg('[data-cfg="lot.config:title"]', T.title);
     setCfg('[data-cfg="lot.config:toLeaderboard"]', T.toLeaderboard);
+    setCfg('[data-cfg="lot.config:showQr"]', T.showQr !== false);
     $('#ltCount').textContent = T.count;
     $('#ltPlay').textContent = T.inPlay;
     $('#ltDrawn').textContent = T.draws.length;
     $('#ltOpen').hidden = T.open; $('#ltClose').hidden = !T.open;
     const url = L.joinUrl ? L.joinUrl() : '';
     const online = L.tunnel && L.tunnel.status === 'online';
-    $('#ltUrl').innerHTML = `Il pubblico usa lo <b>stesso QR del televoto</b> (scheda Televoto): ${esc(url)}${online ? ' — online, da qualsiasi rete' : ' — <b style="color:var(--yellow)">collegamento online spento</b>: attivalo dalla scheda Televoto per chi non è sulla tua rete'}`;
+    // QR del pubblico (è lo stesso indirizzo del televoto: una sola pagina per voto, biglietto ed estrazioni)
+    if (url && url !== qrUrl && window.qrcode) {
+      qrUrl = url;
+      const q = qrcode(0, 'M'); q.addData(url); q.make();
+      $('#ltQr').innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+    }
+    $('#ltUrl').innerHTML = `<b>${esc(url)}</b><br>${online ? '🌐 Online: funziona da qualsiasi rete.' : '<b style="color:var(--yellow)">Collegamento online spento:</b> il QR funziona solo per chi è sulla tua rete.'}<br>Stessa pagina del televoto: il pubblico vede solo ciò che è attivo.`;
+    $('#ltTunnel').hidden = online || L.role !== 'admin';
     const wheelOk = T.inPlay >= 2 && T.inPlay <= 40;
     const sel = document.querySelector('[data-cfg="lot.config:mode"]');
     if (sel) sel.options[1].text = `🎡 Ruota (fino a 40 biglietti in gioco${wheelOk ? '' : ' — ora non disponibile'})`;
@@ -34,10 +42,11 @@
     const tk = d && T.tickets.find((t) => t.n === d.n);
     $('#ltWin').innerHTML = d ? `<div class="lt-win">
         <div class="lt-n num">${d.n}</div>
-        <div style="flex:1"><div class="sub">ULTIMO ESTRATTO · ${time(d.at)} · ${d.mode === 'wheel' ? 'ruota' : 'busta'}</div>
+        <div style="flex:1"><div class="sub">ULTIMO ESTRATTO · ${time(d.at)} · ${d.mode === 'wheel' ? 'ruota' : 'popup'}</div>
           <div class="lt-nm">${esc(d.name)}</div>
           ${tk && tk.code ? `<div class="sub">Codice da controllare sul suo telefono: <b class="code">${esc(tk.code)}</b></div>` : ''}
           ${d.entryId ? '<div class="sub">Aggiunto in classifica</div>' : ''}</div>
+        ${T.draw ? '<button class="btn sm" data-a="lot.clearDraw" title="Toglie il numero estratto e torna a titolo, iscritti e QR">↩ Torna al QR</button>' : ''}
         ${admin ? `<button class="btn sm" data-a="lot.undo" data-confirm="Annullare l'estrazione del n. ${d.n}? Il biglietto torna in gioco${d.entryId ? ' e viene tolto dalla classifica (se ha 0 punti)' : ''}.">↺ Annulla</button>` : ''}
       </div>` : '<div class="empty">Nessuna estrazione ancora</div>';
 
@@ -54,6 +63,9 @@
       || `<div class="empty">${T.tickets.length ? 'Nessun risultato' : 'Nessun biglietto. Apri le iscrizioni: il pubblico prende il numero dalla pagina del televoto.'}</div>`;
   }
 
+  $('#ltCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(qrUrl); L.toast('Link copiato'); } catch { prompt('Copia il link:', qrUrl); }
+  });
   $('#ltSearch').addEventListener('input', (e) => { search = e.target.value; render(); });
   $('#ltDraw').addEventListener('click', async () => {
     const S = L.S; if (!S) return;

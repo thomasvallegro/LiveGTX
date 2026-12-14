@@ -1056,7 +1056,7 @@ Rispondi SOLO con JSON valido, senza testo prima o dopo, in questo formato:
     const base = `${location.protocol}//${location.host}`;
     const gfx = [['Overlay unico (tutte)', 'overlay'], ['Classifica', 'leaderboard'], ['Ospiti', 'lowerthird'], ['Squadre', 'scoreboard'],
       ['Timer', 'timer'], ['Ticker', 'ticker'], ['Annuncio', 'announce'], ['Televoto', 'vote'], ['Ruota', 'wheel'], ['Quiz', 'quiz'],
-      ['Sottotitoli', 'subtitles'], ['Orologio', 'clock'], ['Giudici e finale', 'judges'], ['Estrazione (busta)', 'lottery']];
+      ['Sottotitoli', 'subtitles'], ['Orologio', 'clock'], ['Giudici e finale', 'judges'], ['Estrazione (numero estratto + QR)', 'lottery']];
     const obsBase = `http://localhost:${location.port || 80}`;
     $('#gfxLinks').innerHTML = gfx.map(([n, f]) => `<div class="link"><b>${n}</b><span>${obsBase}/gfx/${f}.html</span></div>`).join('')
       + `<div class="sub" style="color:var(--dim);font-size:13px;margin-top:6px">Usa "localhost" se OBS è sullo stesso Mac del server. Aggiungi <code>?bg=1</code> per provarle nel browser con uno sfondo.</div>`;

@@ -305,12 +305,13 @@
           <button class="btn big" id="ltOpen" data-a="lot.open">🟢 Apri le iscrizioni</button>
           <button class="btn big" id="ltClose" data-a="lot.close">🔴 Chiudi le iscrizioni</button>
         </div>
-        <div class="sub" id="ltUrl" style="color:var(--dim);font-size:13px;margin-top:8px"></div>
+        <div class="lt-qr"><div class="qr" id="ltQr"></div><div><div class="sub" id="ltUrl" style="color:var(--dim);font-size:13px"></div>
+          <div class="row-btns" style="margin-top:8px"><button class="btn sm" type="button" id="ltCopy">📋 Copia il link</button><button class="btn sm" data-a="tunnel.start" id="ltTunnel">🌐 Attiva il collegamento online</button></div></div></div>
       </div>
       <div class="card">
         <h3 style="margin-top:0">Estrazione</h3>
         <div class="grid2">
-          <label>Animazione<select data-cfg="lot.config:mode"><option value="envelope">✉️ Busta (qualsiasi numero di biglietti)</option><option value="wheel">🎡 Ruota (fino a 40 biglietti in gioco)</option></select></label>
+          <label>Animazione<select data-cfg="lot.config:mode"><option value="envelope">✨ Popup del numero (qualsiasi numero di biglietti)</option><option value="wheel">🎡 Ruota (fino a 40 biglietti in gioco)</option></select></label>
           <label>&nbsp;<button class="btn primary big" type="button" id="ltDraw" style="width:100%">🎲 ESTRAI</button></label>
         </div>
         <div id="ltWin"></div>
@@ -319,6 +320,7 @@
         <summary>Impostazioni</summary>
         <div class="grid2">
           <label>Titolo in onda<input data-cfg="lot.config:title" maxlength="40"></label>
+          <label>QR in onda mentre le iscrizioni sono aperte<select data-cfg="lot.config:showQr"><option value="true">Sì</option><option value="false">No</option></select></label>
           <label>Il vincitore entra in classifica<select data-cfg="lot.config:toLeaderboard"><option value="true">Sì (con nickname e numero)</option><option value="false">No</option></select></label>
         </div>
         <div class="row-btns"><button class="btn sm danger" data-a="lot.reset" data-confirm="Cancellare TUTTI i biglietti e le estrazioni? La numerazione ripartirà da 1.">Azzera biglietti</button></div>
